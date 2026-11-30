@@ -1868,6 +1868,7 @@ select.date-input option {
   </div>
 </div>
 <script src="https://nhl-live-api.sergvolk504.workers.dev/ahl.js?v=4"></script>
+<script src="https://nhl-live-api.sergvolk504.workers.dev/prospects.js?v=1"></script>
 <script>
 window.addEventListener("error", function (e) {
   var box = document.getElementById("games");
@@ -3375,27 +3376,89 @@ async function renderFavoritePlayers() {
 
   const enriched = await Promise.all(favoritePlayers.map(async (fp) => {
     try {
-      const res = await fetch(`${API_BASE}/api/player/${encodeURIComponent(fp.id)}`);
-      if (!res.ok) return fp;
-      const p = await res.json();
+      const [pRes, glRes] = await Promise.all([
+        fetch(`${API_BASE}/api/player/${encodeURIComponent(fp.id)}`),
+        fetch(`${API_BASE}/api/player-gamelog/${encodeURIComponent(fp.id)}`).catch(() => null),
+      ]);
+      if (!pRes.ok) return fp;
+      const p = await pRes.json();
+      const glJson = glRes && glRes.ok ? await glRes.json() : {};
+      const nhlLog = Array.isArray(glJson?.gameLog) ? glJson.gameLog : [];
+
+      let naData = null;
+      if (window.Prospects) {
+        naData = await window.Prospects.fetchProspectData(p).catch(() => null);
+      }
+
       const cur = p.featuredStats?.regularSeason?.subSeason || {};
       const pos = p.position || fp.position || "";
       const statStr = pos === "G"
         ? (cur.gamesPlayed ? `${cur.wins || 0}В · ${(Number(cur.savePctg || 0)).toFixed(3)}` : "—")
         : (cur.gamesPlayed ? `${cur.goals || 0}+${cur.assists || 0}=${cur.points || 0}` : "—");
+
+      let lastGameHtml = window.Prospects
+        ? window.Prospects.formatLastGameLine(p, nhlLog, naData)
+        : "";
+
+      // Если нет Game Log (например, лига NCAA/Европа), берём последнюю строку сезона из карьеры
+      if (!lastGameHtml && Array.isArray(p.seasonTotals) && p.seasonTotals.length) {
+        const reg = p.seasonTotals.filter(s => s.gameTypeId === 2 || !s.gameTypeId);
+        const latest = reg[reg.length - 1];
+        if (latest && (latest.gamesPlayed || 0) > 0) {
+          const lg = latest.leagueAbbrev || "";
+          lastGameHtml = pos === "G"
+            ? `${escapeHtml(lg)}: ${latest.gamesPlayed} и, ${latest.wins || 0}-${latest.losses || 0}`
+            : `${escapeHtml(lg)}: ${latest.gamesPlayed} и, <span style="color:#2ecc71;">${latest.goals || 0}+${latest.assists || 0}=${latest.points || 0}</span>`;
+        }
+      }
+
+      let bestHeadshot = p.headshot || fp.headshot || "";
+      if ((!bestHeadshot || /default/i.test(bestHeadshot)) && naData?.headshot) {
+        bestHeadshot = naData.headshot;
+      }
+
       return {
         ...fp,
         teamAbbrev: p.currentTeamAbbrev || fp.teamAbbrev || "",
         position: pos,
+        headshot: bestHeadshot,
+        fallbackHeadshot: naData?.headshot || "",
         gamesPlayed: cur.gamesPlayed ?? "",
         statStr,
+        lastGameHtml,
       };
     } catch (_) {
-      return { ...fp, statStr: "—" };
+      return { ...fp, statStr: "—", lastGameHtml: "" };
     }
   }));
 
-  body.innerHTML = renderPlayerListRows(enriched, (p) => p.statStr || "★");
+  body.innerHTML = enriched.map((player, index) => {
+    const pId = getPlayerId(player);
+    const fullName = player.name || "Игрок";
+    const teamAbbr = player.teamAbbrev || "";
+    const pos = player.position || "";
+    const fb = player.fallbackHeadshot || "https://assets.nhle.com/mugs/nhl/default-player.png";
+    const gp = player.gamesPlayed !== "" && player.gamesPlayed != null ? `<div class="pgames">${player.gamesPlayed}</div>` : "";
+    const valHtml = player.statStr ? `<div class="pvalue">${escapeHtml(player.statStr)}</div>` : "";
+
+    return `
+      <div class="player-row" data-player-id="${escapeHtml(pId)}">
+        <div class="rank">${index + 1}</div>
+        <img class="headshot" src="${escapeHtml(getHeadshot(player))}" alt="" onerror="if(this.dataset.fb && this.src!==this.dataset.fb){this.src=this.dataset.fb;}else{this.src='https://assets.nhle.com/mugs/nhl/default-player.png';}" data-fb="${escapeHtml(fb)}">
+        <div class="info">
+          <div class="pname">${escapeHtml(formatLeaderName(player))}</div>
+          <div class="pteam">
+            ${teamAbbr ? `<img class="team-logo" src="https://assets.nhle.com/logos/nhl/svg/${escapeHtml(teamAbbr)}_light.svg" alt="" onerror="this.style.display='none'">` : ""}
+            <span>${escapeHtml(teamAbbr)}${pos ? ` · ${escapeHtml(pos)}` : ""}</span>
+          </div>
+          ${player.lastGameHtml ? `<div style="font-family:'Roboto Mono',monospace;font-size:10px;margin-top:3px;color:var(--silver);">${player.lastGameHtml}</div>` : ""}
+        </div>
+        ${gp}
+        ${valHtml}
+        <button class="fav-star-btn active" type="button" data-fav-id="${escapeHtml(pId)}" data-fav-name="${escapeHtml(fullName)}" data-fav-team="${escapeHtml(teamAbbr)}" data-fav-pos="${escapeHtml(pos)}" title="Убрать из избранного">★</button>
+      </div>
+    `;
+  }).join("");
 }
 
 let searchDebounceTimer = null;
@@ -3774,13 +3837,17 @@ async function openPlayerDetail(playerId) {
       draftText = `Выбран «${d.teamAbbrev || ""}» в ${d.year} г. (раунд ${d.round}, общий номер ${d.overallPick})`;
     }
 
+    const birthDisplay = window.Prospects
+      ? window.Prospects.formatBirthWithAge(player.birthDate)
+      : val(player.birthDate);
+
     let html = `
       <div class="detail-head" style="justify-content:space-between;">
         <div style="display:flex;align-items:center;gap:14px;min-width:0;">
-          <img class="headshot" src="${escapeHtml(headshotUrl)}" alt="" onerror="this.src='https://assets.nhle.com/mugs/nhl/default-player.png'">
+          <img id="player-detail-headshot" class="headshot" src="${escapeHtml(headshotUrl)}" alt="" onerror="this.src='https://assets.nhle.com/mugs/nhl/default-player.png'">
           <div style="min-width:0;">
             <div class="title" style="text-align:left;">${escapeHtml(fullName)}</div>
-            <div class="subtitle" style="text-align:left;">${escapeHtml(teamAbbr)} · №${escapeHtml(val(player.sweaterNumber))} · ${escapeHtml(position)}</div>
+            <div id="player-detail-subtitle" class="subtitle" style="text-align:left;">${escapeHtml(teamAbbr)} · №${escapeHtml(val(player.sweaterNumber))} · ${escapeHtml(position)}</div>
           </div>
         </div>
         <button class="fav-star-btn ${favActive ? "active" : ""}" id="detail-fav-btn" data-fav-id="${escapeHtml(playerId)}" data-fav-name="${escapeHtml(fullName)}" data-fav-team="${escapeHtml(teamAbbr)}" data-fav-pos="${escapeHtml(position)}" style="padding:8px 12px;font-size:16px;">${favActive ? "★" : "☆"}</button>
@@ -3788,7 +3855,7 @@ async function openPlayerDetail(playerId) {
 
       <div class="section-title">Личные данные</div>
       <div class="bio-grid">
-        <div><div class="label">Дата рождения</div><div class="value">${escapeHtml(val(player.birthDate))}</div></div>
+        <div><div class="label">Дата рождения</div><div class="value">${escapeHtml(birthDisplay)}</div></div>
         <div><div class="label">Место рождения</div><div class="value">${escapeHtml(birthPlace || "—")}</div></div>
         <div><div class="label">Рост / Вес</div><div class="value">${player.heightInCentimeters ? `${player.heightInCentimeters} см` : "—"} / ${player.weightInKilograms ? `${player.weightInKilograms} кг` : "—"}</div></div>
         <div><div class="label">Хват</div><div class="value">${escapeHtml(val(player.shootsCatches))}</div></div>
@@ -3798,8 +3865,9 @@ async function openPlayerDetail(playerId) {
       <div class="section-title">NHL EDGE (Трекинг текущего сезона)</div>
       <div id="player-edge-slot"><div class="loading">Загрузка трекинга EDGE...</div></div>
 
-      <div class="section-title">Последние матчи (Game Log)</div>
+      <div id="player-gamelog-title" class="section-title">Последние матчи (Game Log)</div>
       <div id="player-gamelog-slot">${renderPlayerGameLogTable(gameLog, position, false)}</div>
+      <div id="player-na-gamelog-slot"></div>
 
       <div class="section-title">Полная статистика карьеры (все лиги)</div>
     `;
@@ -3858,6 +3926,46 @@ async function openPlayerDetail(playerId) {
         const slot = document.getElementById("player-edge-slot");
         if (slot) slot.innerHTML = '<div class="empty">Данные NHL EDGE недоступны</div>';
       });
+
+    // Подтягиваем фото, номер и последние матчи для проспектов из AHL/OHL/WHL/QMJHL/ECHL/USHL
+    if (window.Prospects) {
+      window.Prospects.fetchProspectData(player).then(naData => {
+        if (!naData || !naData.found) return;
+
+        const imgEl = document.getElementById("player-detail-headshot");
+        if (imgEl && naData.headshot) {
+          const isMissingNhlPhoto = !player.headshot || /default/i.test(imgEl.src) || (imgEl.complete && imgEl.naturalWidth === 0);
+          if (isMissingNhlPhoto) {
+            imgEl.src = naData.headshot;
+          } else {
+            imgEl.onerror = () => {
+              imgEl.onerror = () => { imgEl.src = "https://assets.nhle.com/mugs/nhl/default-player.png"; };
+              imgEl.src = naData.headshot;
+            };
+          }
+        }
+
+        const subEl = document.getElementById("player-detail-subtitle");
+        if (subEl && player.sweaterNumber == null && naData.jerseyNumber) {
+          subEl.textContent = `${teamAbbr || naData.teamName || ""} · №${naData.jerseyNumber} · ${position}`;
+        }
+
+        const naHtml = window.Prospects.renderProspectGameLog(naData, position);
+        if (naHtml) {
+          if (!gameLog.length) {
+            const titleEl = document.getElementById("player-gamelog-title");
+            const slotEl = document.getElementById("player-gamelog-slot");
+            if (titleEl) titleEl.textContent = `Последние матчи (${naData.league})`;
+            if (slotEl) slotEl.innerHTML = naHtml;
+          } else {
+            const extraSlot = document.getElementById("player-na-gamelog-slot");
+            if (extraSlot) {
+              extraSlot.innerHTML = `<div class="section-title">Последние матчи (${escapeHtml(naData.league)})</div>${naHtml}`;
+            }
+          }
+        }
+      }).catch(() => {});
+    }
   } catch (error) {
     if (body) body.innerHTML = '<div class="empty">Не удалось загрузить карточку игрока</div>';
   }
