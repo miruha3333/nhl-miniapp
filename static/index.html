@@ -3557,10 +3557,13 @@ function renderCareerRow(season, position) {
   const nhlAbbr = league === "NHL" ? resolveHistoricalNhlAbbr(teamName, season.teamAbbrev) : "";
 
   let teamCellHtml = escapeHtml(teamName);
+  const upLeague = String(league || "").toUpperCase().trim();
   if (nhlAbbr && /^\d{8}$/.test(rawSeason)) {
     teamCellHtml = `<span class="tx-player-link" data-team-abbr="${escapeHtml(nhlAbbr)}" data-team-name="${escapeHtml(teamName)}" data-team-season="${escapeHtml(rawSeason)}" data-team-gt="${isPlayoff ? "playoff" : "regular"}">${escapeHtml(teamName)}</span>`;
-  } else if (league === "AHL" && teamName && teamName !== "—" && /^\d{8}$/.test(rawSeason)) {
+  } else if (upLeague === "AHL" && teamName && teamName !== "—" && /^\d{8}$/.test(rawSeason)) {
     teamCellHtml = `<span class="tx-player-link" data-ahl-team-name="${escapeHtml(teamName)}" data-ahl-season-label="${escapeHtml(rawSeason)}">${escapeHtml(teamName)}</span>`;
+  } else if (window.Prospects?.SUPPORTED_NA_LEAGUES?.has(upLeague) && teamName && teamName !== "—") {
+    teamCellHtml = `<span class="tx-player-link" data-na-team-name="${escapeHtml(teamName)}" data-na-league="${escapeHtml(upLeague)}" data-na-season="${escapeHtml(rawSeason)}">${escapeHtml(teamName)}</span>`;
   }
 
   let html = `
@@ -5967,6 +5970,15 @@ document.addEventListener("click", (event) => {
       "",
       teamSeasonEl.dataset.teamSeason,
       teamSeasonEl.dataset.teamGt || "regular"
+    );
+    return;
+  }
+  const naTeamEl = event.target.closest("[data-na-team-name][data-na-league]");
+  if (naTeamEl && window.Prospects) {
+    window.Prospects.openNaTeamDetail(
+      naTeamEl.dataset.naTeamName,
+      naTeamEl.dataset.naLeague,
+      naTeamEl.dataset.naSeason || ""
     );
     return;
   }
