@@ -3938,13 +3938,22 @@ async function openPlayerDetail(playerId) {
         const imgEl = document.getElementById("player-detail-headshot");
         if (imgEl && naData.headshot) {
           const isMissingNhlPhoto = !player.headshot || /default/i.test(imgEl.src) || (imgEl.complete && imgEl.naturalWidth === 0);
+          const alts = Array.isArray(naData.altHeadshots) ? [...naData.altHeadshots] : [naData.headshot];
+          let altIdx = 0;
+
+          const tryNextAlt = () => {
+            altIdx++;
+            if (altIdx < alts.length) {
+              imgEl.src = alts[altIdx];
+            } else {
+              imgEl.onerror = null;
+              imgEl.src = "https://assets.nhle.com/mugs/nhl/default-player.png";
+            }
+          };
+
+          imgEl.onerror = tryNextAlt;
           if (isMissingNhlPhoto) {
-            imgEl.src = naData.headshot;
-          } else {
-            imgEl.onerror = () => {
-              imgEl.onerror = () => { imgEl.src = "https://assets.nhle.com/mugs/nhl/default-player.png"; };
-              imgEl.src = naData.headshot;
-            };
+            imgEl.src = alts[0];
           }
         }
 
