@@ -5256,9 +5256,7 @@ function renderTeamRosterView() {
             const pName = `${nameStr(p.firstName)} ${nameStr(p.lastName)}`.trim() || "Игрок";
             const rawPos = String(p.positionCode || p.position || "").toUpperCase();
             const posLabel = ({ L: "LW", R: "RW" }[rawPos]) || rawPos;
-            const numHtml = p.sweaterNumber != null
-              ? `<span style="color:var(--silver-dim);font-family:'Roboto Mono',monospace;font-size:10px;display:inline-block;min-width:24px;">#${escapeHtml(p.sweaterNumber)}</span>`
-              : "";
+            const numHtml = `<span style="color:var(--silver-dim);font-family:'Roboto Mono',monospace;font-size:10px;display:inline-block;min-width:24px;">${p.sweaterNumber != null ? `#${escapeHtml(p.sweaterNumber)}` : "—"}</span>`;
             const posHtml = posLabel
               ? ` <span style="color:var(--silver-dim);font-size:10px;font-weight:400;">${escapeHtml(posLabel)}</span>`
               : "";
