@@ -1584,6 +1584,29 @@ select.date-input option {
 .teamstat-val-flex.left { text-align: left; }
 .teamstat-val-flex.right { text-align: right; }
 .teamstat-label-flex { width: 140px; text-align: center; font-family: "Oswald", sans-serif; font-size: 11px; color: var(--silver-dim); text-transform: uppercase; line-height: 1.2; }
+.group-header-row {
+  position: sticky;
+  left: 0;
+}
+.group-header-row.conf-header {
+  margin-top: 6px;
+  padding: 10px 12px;
+  background: linear-gradient(90deg, rgba(31, 95, 206, 0.35), rgba(31, 95, 206, 0.08));
+  border-left: 3px solid var(--accent);
+  border-top: 1px solid rgba(31, 95, 206, 0.4);
+  color: #ffffff;
+  font-size: 13px;
+  letter-spacing: .07em;
+}
+.sticky-group-title {
+  position: sticky;
+  left: 12px;
+  display: inline-block;
+  max-width: calc(100vw - 56px);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 </style>
 </head>
 
@@ -1841,7 +1864,10 @@ select.date-input option {
     <div style="font-size:11px;color:var(--silver-dim);margin-bottom:12px;">
       Приложение подстроится под клубные цвета, а матчи выбранной команды будут первыми в списке расписания.
     </div>
-    <script src="https://nhl-live-api.sergvolk504.workers.dev/ahl.js?v=4"></script>
+    <div style="display:grid;grid-template-columns:repeat(4, 1fr);gap:8px;max-height:60vh;overflow-y:auto;padding-right:4px;" id="team-selector-grid"></div>
+  </div>
+</div>
+<script src="https://nhl-live-api.sergvolk504.workers.dev/ahl.js?v=4"></script>
 <script>
 window.addEventListener("error", function (e) {
   var box = document.getElementById("games");
@@ -2850,7 +2876,7 @@ function renderWildCardStandings() {
     const confTeams = currentStandingsData.filter(t => nameStr(t.conferenceName) === conf);
     if (!confTeams.length) return;
 
-    html += `<div class="group-header-row" style="background:rgba(31,95,206,0.18);color:#fff;">${escapeHtml(CONF_NAMES[conf] || conf)}</div>`;
+    html += `<div class="group-header-row conf-header"><span class="sticky-group-title">${escapeHtml(CONF_NAMES[conf] || conf)}</span></div>`;
 
     const divs = [...new Set(confTeams.map(t => nameStr(t.divisionName)).filter(Boolean))].sort();
     const wcPool = [];
@@ -2864,7 +2890,7 @@ function renderWildCardStandings() {
       const rest = divList.slice(3);
       wcPool.push(...rest);
 
-      html += `<div class="group-header-row">${escapeHtml(DIV_NAMES[div] || div)} (Топ-3)</div>`;
+      html += `<div class="group-header-row"><span class="sticky-group-title">${escapeHtml(DIV_NAMES[div] || div)} (Топ-3)</span></div>`;
       html += top3.map((team, idx) => renderTeamRow(team, idx + 1)).join("");
     });
 
@@ -2875,7 +2901,7 @@ function renderWildCardStandings() {
       return (b.points || 0) - (a.points || 0);
     });
 
-    html += `<div class="group-header-row">Гонка Wild Card (Топ-2 в плей-офф)</div>`;
+    html += `<div class="group-header-row"><span class="sticky-group-title">Гонка Wild Card (Топ-2 в плей-офф)</span></div>`;
     html += wcPool.map((team, idx) => renderTeamRow(team, idx + 1, idx === 1 ? "wc-cutoff" : "")).join("");
   });
 
@@ -2909,7 +2935,7 @@ function renderStandings() {
     });
 
     Object.keys(groups).sort().forEach(group => {
-      html += `<div class="group-header-row">${escapeHtml(group)}</div>`;
+      html += `<div class="group-header-row"><span class="sticky-group-title">${escapeHtml(group)}</span></div>`;
       html += sortTeams(groups[group]).map((team, index) => renderTeamRow(team, index + 1)).join("");
     });
   }
@@ -5291,9 +5317,7 @@ function renderTeamRosterView() {
               const sv = g.savePercentage ?? g.savePctg;
               const gaa = g.goalsAgainstAverage ?? g.gaa;
               const gName = `${nameStr(g.firstName)} ${nameStr(g.lastName)}`.trim() || "Вратарь";
-              const numHtml = g.sweaterNumber != null
-                ? `<span style="color:var(--silver-dim);font-family:'Roboto Mono',monospace;font-size:10px;display:inline-block;min-width:24px;">#${escapeHtml(g.sweaterNumber)}</span>`
-                : "";
+             const numHtml = `<span style="color:var(--silver-dim);font-family:'Roboto Mono',monospace;font-size:10px;display:inline-block;min-width:24px;">${g.sweaterNumber != null ? `#${escapeHtml(g.sweaterNumber)}` : "—"}</span>`;
               return `
                 <tr class="clickable-row" data-player-id="${escapeHtml(getPlayerId(g))}">
                   <td>${numHtml}${escapeHtml(gName)} <span style="color:var(--silver-dim);font-size:10px;font-weight:400;">G</span></td>
