@@ -229,11 +229,198 @@
     return `${prefix}: <span style="color:#2ecc71;">${g}+${a}=${pts}</span>, <span style="color:var(--silver-dim);">${pim} штр</span>`;
   }
 
+  let naTeamData = null;
+  let naTeamSortKey = "points";
+  let naTeamSortAsc = false;
+
+  function formatNaPos(pos) {
+    const s = String(pos || "").trim().toUpperCase();
+    const map = { "1": "D", "2": "C", "3": "LW", "4": "RW", "5": "G", "L": "LW", "R": "RW" };
+    return map[s] || s;
+  }
+
+  function renderNaTeamRoster() {
+    const container = document.getElementById("na-team-container");
+    if (!container || !naTeamData) return;
+
+    const skaters = [...(naTeamData.skaters || [])].sort((a, b) => {
+      const va = Number(a[naTeamSortKey] ?? 0);
+      const vb = Number(b[naTeamSortKey] ?? 0);
+      return naTeamSortAsc ? va - vb : vb - va;
+    });
+    const goalies = [...(naTeamData.goalies || [])].sort((a, b) => (b.gamesPlayed || 0) - (a.gamesPlayed || 0));
+
+    if (!skaters.length && !goalies.length) {
+      container.innerHTML = '<div class="empty">Нет данных состава за этот сезон</div>';
+      return;
+    }
+
+    const arrow = (col) => naTeamSortKey === col ? `<span class="sort-arrow">${naTeamSortAsc ? "▲" : "▼"}</span>` : "";
+
+    let html = `
+      <div class="section-title">Полевые игроки (${esc(naTeamData.league)})</div>
+      <div class="table-scroll"><table class="stat-table">
+        <thead>
+          <tr>
+            <th>Игрок</th>
+            <th class="sortable" data-na-tsort="gamesPlayed">И${arrow("gamesPlayed")}</th>
+            <th class="sortable" data-na-tsort="goals">Г${arrow("goals")}</th>
+            <th class="sortable" data-na-tsort="assists">П${arrow("assists")}</th>
+            <th class="sortable" data-na-tsort="points">О${arrow("points")}</th>
+            <th class="sortable" data-na-tsort="plusMinus">+/-${arrow("plusMinus")}</th>
+            <th class="sortable" data-na-tsort="penaltyMinutes">Штр${arrow("penaltyMinutes")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          ${skaters.map(p => {
+            const numHtml = p.sweaterNumber != null
+              ? `<span style="color:var(--silver-dim);font-family:'Roboto Mono',monospace;font-size:10px;display:inline-block;min-width:24px;">#${esc(p.sweaterNumber)}</span>`
+              : "";
+            const pos = formatNaPos(p.position);
+            const posHtml = pos ? ` <span style="color:var(--silver-dim);font-size:10px;font-weight:400;">${esc(pos)}</span>` : "";
+            return `
+              <tr class="clickable-row" data-find-player="${esc(p.name)}" data-team="${esc(naTeamData.team?.name || "")}" data-pos="${esc(pos)}">
+                <td>${numHtml}${esc(p.name)}${posHtml}</td>
+                <td class="num">${p.gamesPlayed}</td>
+                <td class="num">${p.goals}</td>
+                <td class="num">${p.assists}</td>
+                <td class="num" style="color:#fff;font-weight:700;">${p.points}</td>
+                <td class="num">${p.plusMinus}</td>
+                <td class="num">${p.penaltyMinutes}</td>
+              </tr>
+            `;
+          }).join("")}
+        </tbody>
+      </table></div>
+    `;
+
+    if (goalies.length) {
+      html += `
+        <div class="section-title" style="margin-top:16px;">Вратари</div>
+        <div class="table-scroll"><table class="stat-table">
+          <thead><tr><th>Вратарь</th><th>И</th><th>В</th><th>П</th><th>%ОБ</th><th>ГКИ</th></tr></thead>
+          <tbody>
+            ${goalies.map(g => {
+              const numHtml = g.sweaterNumber != null ? `<span style="color:var(--silver-dim);font-family:'Roboto Mono',monospace;font-size:10px;display:inline-block;min-width:24px;">#${esc(g.sweaterNumber)}</span>` : "";
+              return `
+                <tr class="clickable-row" data-find-player="${esc(g.name)}" data-team="${esc(naTeamData.team?.name || "")}" data-pos="G">
+                  <td>${numHtml}${esc(g.name)} <span style="color:var(--silver-dim);font-size:10px;font-weight:400;">G</span></td>
+                  <td class="num">${g.gamesPlayed}</td>
+                  <td class="num">${g.wins}</td>
+                  <td class="num">${g.losses}</td>
+                  <td class="num" style="color:#fff;font-weight:700;">${Number(g.savePctg || 0).toFixed(3)}</td>
+                  <td class="num">${Number(g.gaa || 0).toFixed(2)}</td>
+                </tr>
+              `;
+            }).join("")}
+          </tbody>
+        </table></div>
+      `;
+    }
+
+    container.innerHTML = html;
+    container.querySelectorAll("th[data-na-tsort]").forEach(th => {
+      th.onclick = () => {
+        const col = th.dataset.naTsort;
+        naTeamSortAsc = naTeamSortKey === col ? !naTeamSortAsc : false;
+        naTeamSortKey = col;
+        renderNaTeamRoster();
+      };
+    });
+  }
+
+  function renderNaTeamSchedule() {
+    const container = document.getElementById("na-team-container");
+    if (!container || !naTeamData) return;
+    const games = Array.isArray(naTeamData.schedule) ? naTeamData.schedule : [];
+    if (!games.length) {
+      container.innerHTML = '<div class="empty">Матчи не найдены</div>';
+      return;
+    }
+
+    const abbr = naTeamData.team?.abbrev || "";
+    container.innerHTML = `<div class="section-title">Матчи сезона</div><div class="card" style="padding:0;">` +
+      games.map(g => {
+        const dStr = g.date ? new Date(g.date).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" }) : "";
+        const fin = g.isFinal || (g.awayScore != null && g.homeScore != null);
+        return `
+          <div class="h2h-game-row">
+            <div style="font-family:'Roboto Mono',monospace;font-size:10px;color:var(--silver-dim);width:66px;">${esc(dStr)}</div>
+            <div class="h2h-team-cell left" style="${g.awayAbbrev === abbr ? "color:#fff;font-weight:700;" : ""}">${esc(g.awayAbbrev || "AWAY")}</div>
+            <div class="h2h-center-cell"><span class="h2h-score-val">${fin ? `${g.awayScore} : ${g.homeScore}` : "vs"}</span></div>
+            <div class="h2h-team-cell right" style="${g.homeAbbrev === abbr ? "color:#fff;font-weight:700;" : ""}">${esc(g.homeAbbrev || "HOME")}</div>
+          </div>
+        `;
+      }).join("") + `</div>`;
+  }
+
+  async function openNaTeamDetail(teamName, leagueUpper, seasonId = "") {
+    if (typeof openDetail === "function") {
+      openDetail({ type: "na-team", fn: () => openNaTeamDetail(teamName, leagueUpper, seasonId) });
+    }
+    const body = document.getElementById("detail-body");
+
+    try {
+      const qs = new URLSearchParams({ team: teamName, league: leagueUpper });
+      if (seasonId) qs.set("season", seasonId);
+
+      const res = await fetch(`${API_BASE}/api/na/team?${qs}`);
+      const data = await res.json();
+      if (data?.error) {
+        if (body) body.innerHTML = `<div class="empty">${esc(data.error)}</div>`;
+        return;
+      }
+
+      naTeamData = data;
+      naTeamSortKey = "points";
+      naTeamSortAsc = false;
+      const t = data.team || {};
+      const seasonLabel = /^\d{8}$/.test(seasonId) ? `Сезон ${seasonId.slice(0, 4)}-${seasonId.slice(6, 8)}` : "";
+      const sub = [t.abbrev, leagueUpper, seasonLabel].filter(Boolean).join(" · ");
+
+      if (body) {
+        body.innerHTML = `
+          <div class="detail-head">
+            <img class="team-logo" src="${esc(t.logo || "")}" alt="" onerror="this.style.visibility='hidden'">
+            <div>
+              <div class="title">${esc(t.name || teamName)}</div>
+              ${sub ? `<div class="subtitle">${esc(sub)}</div>` : ""}
+            </div>
+          </div>
+          <div class="cat-row" style="margin-top:12px;">
+            <button id="na-btn-roster" class="active">Состав</button>
+            <button id="na-btn-sched">Расписание</button>
+          </div>
+          <div id="na-team-container"></div>
+        `;
+      }
+
+      if (typeof safeOn === "function") {
+        safeOn("na-btn-roster", "click", () => {
+          document.getElementById("na-btn-roster")?.classList.add("active");
+          document.getElementById("na-btn-sched")?.classList.remove("active");
+          renderNaTeamRoster();
+        });
+        safeOn("na-btn-sched", "click", () => {
+          document.getElementById("na-btn-sched")?.classList.add("active");
+          document.getElementById("na-btn-roster")?.classList.remove("active");
+          renderNaTeamSchedule();
+        });
+      }
+
+      renderNaTeamRoster();
+    } catch (_) {
+      if (body) body.innerHTML = `<div class="empty">Не удалось загрузить данные клуба ${esc(teamName)}</div>`;
+    }
+  }
+
   window.Prospects = {
     formatBirthWithAge,
     detectNorthAmericanLeague,
     fetchProspectData,
     renderProspectGameLog,
     formatLastGameLine,
+    openNaTeamDetail,
+    SUPPORTED_NA_LEAGUES,
   };
 })();
