@@ -196,7 +196,7 @@
     return html;
   }
 
-  function formatLastGameLine(player, nhlGameLog, naData) {
+  function formatLastGameBadge(player, nhlGameLog, naData) {
     const pos = player?.positionCode || player?.position || "";
     const isGoalie = pos === "G";
 
@@ -213,20 +213,20 @@
     const dStr = chosen.gameDate
       ? new Date(chosen.gameDate).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit" })
       : "";
-    const prefix = useNa ? `${naData.league} · ${dStr}` : dStr;
 
     if (isGoalie) {
       const sa = Number(chosen.shotsAgainst || 0);
       const sv = chosen.saves != null ? Number(chosen.saves) : Math.max(0, sa - Number(chosen.goalsAgainst || 0));
       const pct = chosen.savePctg != null ? Number(chosen.savePctg).toFixed(3) : (sa > 0 ? (sv / sa).toFixed(3) : "—");
-      return `${prefix}: ${sv}/${sa} (${pct})`;
+      return `<span style="color:#2ecc71;font-weight:700;">${dStr}</span>: ${sv}/${sa} (${pct})`;
     }
 
     const g = Number(chosen.goals || 0);
     const a = Number(chosen.assists || 0);
     const pts = Number(chosen.points ?? (g + a));
-    const pim = Number(chosen.pim || 0);
-    return `${prefix}: <span style="color:#2ecc71;">${g}+${a}=${pts}</span>, <span style="color:var(--silver-dim);">${pim} штр</span>`;
+    const sog = chosen.shots != null ? ` (${chosen.shots} бр)` : "";
+    return `<span style="color:#3a86ff;font-weight:700;">${dStr}</span>: <span style="color:#2ecc71;font-weight:700;">${g}+${a}=${pts}</span>${sog}`;
+  }
   }
 
   let naTeamData = null;
@@ -419,7 +419,7 @@
     detectNorthAmericanLeague,
     fetchProspectData,
     renderProspectGameLog,
-    formatLastGameLine,
+    formatLastGameBadge,
     openNaTeamDetail,
     SUPPORTED_NA_LEAGUES,
   };
