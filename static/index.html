@@ -2592,15 +2592,6 @@ function renderDraftPicks() {
   const container = document.getElementById("draft-picks-container");
   if (!container) return;
 
-  if (!cachedDraftPicks.length) {
-    container.innerHTML = `<div class="empty">Драфт ${escapeHtml(currentDraftYear)} года ещё не состоялся</div>`;
-    return;
-  }
-
-  let list = cachedDraftPicks;
-  if (currentDraftTeam && currentDraftTeam !== "ALL") {
-    list = list.filter(p => normalizeTeamAbbr(p.teamAbbrev || p.triCode) === currentDraftTeam);
-  }
   let list = cachedDraftPicks;
   if (currentDraftTeam && currentDraftTeam !== "ALL") {
     list = list.filter(p => normalizeTeamAbbr(p.teamAbbrev || p.triCode) === currentDraftTeam);
@@ -2608,11 +2599,6 @@ function renderDraftPicks() {
   if (currentDraftRound !== "all") {
     const rNum = Number(currentDraftRound);
     list = list.filter(p => Number(p.round) === rNum);
-  }
-
-  if (!list.length) {
-    container.innerHTML = `<div class="empty">В раунде ${escapeHtml(currentDraftRound)} нет пиков за ${escapeHtml(currentDraftYear)} год</div>`;
-    return;
   }
 
   let html = list.map((p, idx) => {
