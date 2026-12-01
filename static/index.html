@@ -1662,13 +1662,13 @@ select.date-input option {
     </div>
 
     <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;margin-bottom:10px;flex-wrap:wrap;">
-      <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:140px;">
+      <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:145px;">
         <span style="font-family:'Oswald',sans-serif;font-size:11px;color:var(--silver-dim);text-transform:uppercase;">Год</span>
-        <select id="draft-year-select" class="date-input" style="width:100%;font-size:12px;"></select>
+        <select id="draft-year-select" class="date-input" style="width:auto;flex:1;min-width:0;font-size:12px;"></select>
       </div>
-      <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:140px;">
+      <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:145px;">
         <span style="font-family:'Oswald',sans-serif;font-size:11px;color:var(--silver-dim);text-transform:uppercase;">Клуб</span>
-        <select id="draft-team-select" class="date-input" style="width:100%;font-size:12px;"></select>
+        <select id="draft-team-select" class="date-input" style="width:auto;flex:1;min-width:0;font-size:12px;"></select>
       </div>
     </div>
 
@@ -2465,6 +2465,15 @@ async function searchPlayerSmart(fullName, draftFirst, draftLast, draftPos, draf
 }
 
 async function loadDraft() {
+  const yrSel = document.getElementById("draft-year-select");
+  if (yrSel && yrSel.options.length === 0) {
+    try { buildDraftYearOptions(); } catch (_) {}
+  }
+  const tmSel = document.getElementById("draft-team-select");
+  if (tmSel && tmSel.options.length === 0) {
+    try { buildTeamFilterOptions(); } catch (_) {}
+  }
+
   const container = document.getElementById("draft-picks-container");
   if (container) container.innerHTML = '<div class="loading">Загрузка результатов драфта...</div>';
 
@@ -6087,11 +6096,6 @@ function initApp() {
   safeOn("draft-year-select", "change", event => {
     currentDraftYear = event.target.value;
     loadDraft();
-  });
-
-  safeOn("draft-team-select", "change", event => {
-    currentDraftTeam = event.target.value || "ALL";
-    renderDraftPicks();
   });
 
   safeOn("draft-team-select", "change", event => {
