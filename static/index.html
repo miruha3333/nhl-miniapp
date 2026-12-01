@@ -1661,11 +1661,15 @@ select.date-input option {
       <button id="std-mode-adv">Продвинутая</button>
     </div>
 
-    <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 14px;">
-      <span style="font-family:'Oswald',sans-serif;font-size:12px;color:var(--silver-dim);text-transform:uppercase;">
-        Сезон
-      </span>
-      <select id="season-select" class="date-input" style="width:auto;flex:1;"></select>
+    <div class="card" style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;margin-bottom:10px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:140px;">
+        <span style="font-family:'Oswald',sans-serif;font-size:11px;color:var(--silver-dim);text-transform:uppercase;">Год</span>
+        <select id="draft-year-select" class="date-input" style="width:100%;font-size:12px;"></select>
+      </div>
+      <div style="display:flex;align-items:center;gap:6px;flex:1;min-width:140px;">
+        <span style="font-family:'Oswald',sans-serif;font-size:11px;color:var(--silver-dim);text-transform:uppercase;">Клуб</span>
+        <select id="draft-team-select" class="date-input" style="width:100%;font-size:12px;"></select>
+      </div>
     </div>
 
     <div class="card" style="padding:0;">
@@ -1872,7 +1876,7 @@ select.date-input option {
   </div>
 </div>
 <script src="https://nhl-live-api.sergvolk504.workers.dev/ahl.js?v=4"></script>
-<script src="https://nhl-live-api.sergvolk504.workers.dev/prospects.js?v=1"></script>
+<script src="https://nhl-live-api.sergvolk504.workers.dev/prospects.js?v=2"></script>
 <script>
 window.addEventListener("error", function (e) {
   var box = document.getElementById("games");
@@ -2593,6 +2597,10 @@ function renderDraftPicks() {
     return;
   }
 
+  let list = cachedDraftPicks;
+  if (currentDraftTeam && currentDraftTeam !== "ALL") {
+    list = list.filter(p => normalizeTeamAbbr(p.teamAbbrev || p.triCode) === currentDraftTeam);
+  }
   let list = cachedDraftPicks;
   if (currentDraftTeam && currentDraftTeam !== "ALL") {
     list = list.filter(p => normalizeTeamAbbr(p.teamAbbrev || p.triCode) === currentDraftTeam);
@@ -6093,6 +6101,11 @@ function initApp() {
   safeOn("draft-year-select", "change", event => {
     currentDraftYear = event.target.value;
     loadDraft();
+  });
+
+  safeOn("draft-team-select", "change", event => {
+    currentDraftTeam = event.target.value || "ALL";
+    renderDraftPicks();
   });
 
   safeOn("draft-team-select", "change", event => {
