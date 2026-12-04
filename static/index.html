@@ -2133,6 +2133,47 @@ function fmtDate(date) {
   return `${y}-${m}-${d}`;
 }
 
+function parseBirthParts(birthDateStr) {
+  if (!birthDateStr || typeof birthDateStr !== "string") return null;
+  const clean = birthDateStr.trim();
+  const iso = clean.match(/^(\d{4})-(\d{2})-(\d{2})/);
+  if (iso) {
+    return { y: Number(iso[1]), m: Number(iso[2]), d: Number(iso[3]) };
+  }
+  const parsed = new Date(clean);
+  if (!Number.isNaN(parsed.getTime())) {
+    return { y: parsed.getFullYear(), m: parsed.getMonth() + 1, d: parsed.getDate() };
+  }
+  return null;
+}
+
+function pluralYearsRu(n) {
+  const mod100 = n % 100;
+  const mod10 = n % 10;
+  if (mod100 >= 11 && mod100 <= 14) return `${n} лет`;
+  if (mod10 === 1) return `${n} год`;
+  if (mod10 >= 2 && mod10 <= 4) return `${n} года`;
+  return `${n} лет`;
+}
+
+function formatBirthWithAge(birthDateStr) {
+  if (!birthDateStr) return "—";
+  const parts = parseBirthParts(birthDateStr);
+  if (!parts) return String(birthDateStr);
+  const now = new Date();
+  let age = now.getFullYear() - parts.y;
+  const curM = now.getMonth() + 1;
+  const curD = now.getDate();
+  if (curM < parts.m || (curM === parts.m && curD < parts.d)) {
+    age -= 1;
+  }
+  if (age < 0 || age >= 100) return String(birthDateStr);
+  const dd = String(parts.d).padStart(2, "0");
+  const mm = String(parts.m).padStart(2, "0");
+  return `${dd}.${mm}.${parts.y} (${pluralYearsRu(age)})`;
+}
+window.formatBirthWithAge = formatBirthWithAge;
+
 function seasonIdFromEndDate(endDate) {
   if (!endDate || typeof endDate !== "string") return null;
   const match = endDate.match(/^(\d{4})-\d{2}-\d{2}$/);
@@ -3853,9 +3894,9 @@ async function openPlayerDetail(playerId) {
       draftText = `Выбран «${d.teamAbbrev || ""}» в ${d.year} г. (раунд ${d.round}, общий номер ${d.overallPick})`;
     }
 
-    const birthDisplay = window.Prospects
-      ? window.Prospects.formatBirthWithAge(player.birthDate)
-      : val(player.birthDate);
+    const birthDisplay = player.birthDate
+      ? formatBirthWithAge(player.birthDate)
+      : "—";
 
     let html = `
       <div class="detail-head" style="justify-content:space-between;">
