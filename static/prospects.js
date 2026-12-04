@@ -17,16 +17,28 @@
     return `${n} лет`;
   }
 
-  function calcAgeYears(birthDateStr) {
+  function parseBirthParts(birthDateStr) {
     if (!birthDateStr || typeof birthDateStr !== "string") return null;
-    const m = birthDateStr.trim().match(/^(\d{4})-(\d{2})-(\d{2})/);
-    if (!m) return null;
-    const by = Number(m[1]), bm = Number(m[2]), bd = Number(m[3]);
+    const clean = birthDateStr.trim();
+    const iso = clean.match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (iso) {
+      return { y: Number(iso[1]), m: Number(iso[2]), d: Number(iso[3]) };
+    }
+    const parsed = new Date(clean);
+    if (!Number.isNaN(parsed.getTime())) {
+      return { y: parsed.getFullYear(), m: parsed.getMonth() + 1, d: parsed.getDate() };
+    }
+    return null;
+  }
+
+  function calcAgeYears(birthDateStr) {
+    const parts = parseBirthParts(birthDateStr);
+    if (!parts) return null;
     const now = new Date();
-    let age = now.getFullYear() - by;
+    let age = now.getFullYear() - parts.y;
     const curM = now.getMonth() + 1;
     const curD = now.getDate();
-    if (curM < bm || (curM === bm && curD < bd)) {
+    if (curM < parts.m || (curM === parts.m && curD < parts.d)) {
       age -= 1;
     }
     return age >= 0 && age < 100 ? age : null;
@@ -34,8 +46,12 @@
 
   function formatBirthWithAge(birthDateStr) {
     if (!birthDateStr) return "—";
+    const parts = parseBirthParts(birthDateStr);
     const age = calcAgeYears(birthDateStr);
-    return age !== null ? `${birthDateStr} (${pluralYearsRu(age)})` : birthDateStr;
+    if (!parts || age === null) return String(birthDateStr);
+    const dd = String(parts.d).padStart(2, "0");
+    const mm = String(parts.m).padStart(2, "0");
+    return `${dd}.${mm}.${parts.y} (${pluralYearsRu(age)})`;
   }
 
   function detectNorthAmericanLeague(player) {
@@ -226,7 +242,6 @@
     const pts = Number(chosen.points ?? (g + a));
     const sog = chosen.shots != null ? ` (${chosen.shots} бр)` : "";
     return `<span style="color:#3a86ff;font-weight:700;">${dStr}</span>: <span style="color:#2ecc71;font-weight:700;">${g}+${a}=${pts}</span>${sog}`;
-  }
   }
 
   let naTeamData = null;
