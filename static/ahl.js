@@ -1514,7 +1514,7 @@
 
         <div class="section-title">Личные данные</div>
         <div class="bio-grid">
-          <div><div class="label">Дата рождения</div><div class="value">${escapeHtml(window.Prospects ? window.Prospects.formatBirthWithAge(info.birthdate || info.birth_date) : ahlStr(info.birthdate || info.birth_date))}</div></div>
+          <div><div class="label">Дата рождения</div><div class="value">${escapeHtml((window.Prospects?.formatBirthWithAge || window.formatBirthWithAge) ? (window.Prospects?.formatBirthWithAge || window.formatBirthWithAge)(info.birthdate || info.birth_date) : ahlStr(info.birthdate || info.birth_date))}</div></div>
           <div><div class="label">Место рождения</div><div class="value">${escapeHtml(ahlStr(info.birthplace || info.hometown))}</div></div>
           <div><div class="label">Рост / Вес</div><div class="value">${escapeHtml(ahlStr(info.height))} / ${escapeHtml(ahlStr(info.weight))}</div></div>
           <div><div class="label">Хват</div><div class="value">${escapeHtml(ahlStr(info.shoots || info.catches))}</div></div>
