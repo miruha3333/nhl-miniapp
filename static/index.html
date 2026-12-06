@@ -1925,6 +1925,7 @@ let cachedDraftPicks = [];
 let currentLeague = "NHL";
 let lastMainTab = "schedule";
 let currentDate = new Date();
+let scheduleDateLockedByUser = false;
 let currentCat = "points";
 let currentLimit = 25;
 
@@ -2716,16 +2717,56 @@ async function loadSchedule(silent = false) {
   const games = document.getElementById("games");
   const dateInput = document.getElementById("date-picker");
   const liveBanner = document.getElementById("live-status-banner");
-  const date = fmtDate(currentDate);
+  let date = fmtDate(currentDate);
 
   if (!silent && games) games.innerHTML = '<div class="loading">Загрузка матчей...</div>';
   if (dateInput) dateInput.value = date;
 
   try {
-    const response = await fetch(`${API_BASE}/api/schedule?date=${encodeURIComponent(date)}`);
-    const data = await response.json();
-    const day = (data.gameWeek || []).find(item => item.date === date);
-    let list = day?.games || [];
+    let data = null;
+    let list = [];
+
+    if (!scheduleDateLockedByUser) {
+      const nowMs = Date.now();
+      const todayStr = fmtDate(new Date(nowMs));
+      const yesterdayStr = fmtDate(new Date(nowMs - 86400000));
+
+      const resYest = await fetch(`${API_BASE}/api/schedule?date=${encodeURIComponent(yesterdayStr)}`);
+      const yestData = await resYest.json();
+      const week = Array.isArray(yestData?.gameWeek) ? yestData.gameWeek : [];
+
+      const yesterdayDay = week.find(item => item.date === yesterdayStr);
+      const todayDay = week.find(item => item.date === todayStr);
+      const yesterdayGames = yesterdayDay?.games || [];
+      const todayGames = todayDay?.games || [];
+
+      const hasStartedToday = todayGames.some(g => g.gameState !== "FUT" && g.gameState !== "PRE");
+      const startTimes = todayGames
+        .map(g => Date.parse(g.startTimeUTC || ""))
+        .filter(ts => !Number.isNaN(ts));
+      const earliestTodayMs = startTimes.length ? Math.min(...startTimes) : Infinity;
+      const startsWithin6Hours = (earliestTodayMs - nowMs) < 6 * 3600 * 1000;
+
+      const useToday = hasStartedToday || startsWithin6Hours || yesterdayGames.length === 0;
+      date = useToday ? todayStr : yesterdayStr;
+      currentDate = new Date(`${date}T12:00:00`);
+      if (dateInput) dateInput.value = date;
+
+      if (useToday && !todayDay) {
+        const resToday = await fetch(`${API_BASE}/api/schedule?date=${encodeURIComponent(date)}`);
+        data = await resToday.json();
+        const d = (data.gameWeek || []).find(item => item.date === date);
+        list = d?.games || [];
+      } else {
+        data = yestData;
+        list = useToday ? todayGames : yesterdayGames;
+      }
+    } else {
+      const response = await fetch(`${API_BASE}/api/schedule?date=${encodeURIComponent(date)}`);
+      data = await response.json();
+      const day = (data.gameWeek || []).find(item => item.date === date);
+      list = day?.games || [];
+    }
 
     if (!list.length) {
       if (liveBanner) liveBanner.style.display = "none";
@@ -6076,10 +6117,11 @@ function initApp() {
     tg.BackButton.onClick(goBack);
   }
 
-  safeOn("prev-day", "click", () => { currentDate.setDate(currentDate.getDate() - 1); loadSchedule(); });
-  safeOn("next-day", "click", () => { currentDate.setDate(currentDate.getDate() + 1); loadSchedule(); });
+  safeOn("prev-day", "click", () => { scheduleDateLockedByUser = true; currentDate.setDate(currentDate.getDate() - 1); loadSchedule(); });
+  safeOn("next-day", "click", () => { scheduleDateLockedByUser = true; currentDate.setDate(currentDate.getDate() + 1); loadSchedule(); });
   safeOn("date-picker", "change", event => {
     if (event.target.value) {
+      scheduleDateLockedByUser = true;
       currentDate = new Date(`${event.target.value}T12:00:00`);
       loadSchedule();
     }
