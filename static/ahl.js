@@ -548,12 +548,8 @@
       if (awayFallback.id) qs.set("awayId", awayFallback.id);
       if (homeFallback.id) qs.set("homeId", homeFallback.id);
 
-      const [res, voteRes] = await Promise.all([
-        fetch(`${API_BASE}/api/ahl/preview/${encodeURIComponent(gameId)}?${qs}`),
-        fetch(`${API_BASE}/api/vote/ahl_${encodeURIComponent(gameId)}`).catch(() => null),
-      ]);
+      const res = await fetch(`${API_BASE}/api/ahl/preview/${encodeURIComponent(gameId)}?${qs}`);
       const data = await res.json();
-      const voteData = voteRes && voteRes.ok ? await voteRes.json() : { total: 0, awayPct: 0, tiePct: 0, homePct: 0 };
 
       const away = data.awayTeam || awayFallback || {};
       const home = data.homeTeam || homeFallback || {};
@@ -562,40 +558,6 @@
       const startTime = data.startTimeUTC
         ? new Date(data.startTimeUTC).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Moscow" }) + " (МСК)"
         : "Время уточняется";
-
-      const renderPickem = (v) => {
-        const picked = localStorage.getItem(`nhl_pick_ahl_${gameId}`) || "";
-        const tot = v?.total || 0;
-        const aP = v?.awayPct ?? 0;
-        const tP = v?.tiePct ?? 0;
-        const hP = v?.homePct ?? 0;
-        return `
-          <div class="card">
-            <div class="pregame-pickem-grid">
-              <button class="pickem-btn ${picked === "away" ? "selected" : ""}" data-ahl-vote="away" type="button">
-                <span>${escapeHtml(awayCode)}</span>
-                <span style="font-family:'Roboto Mono',monospace;font-size:13px;color:#fff;">${aP}%</span>
-              </button>
-              <button class="pickem-btn ${picked === "tie" ? "selected" : ""}" data-ahl-vote="tie" type="button">
-                <span>Ничья (ОТ/Б)</span>
-                <span style="font-family:'Roboto Mono',monospace;font-size:13px;color:#fff;">${tP}%</span>
-              </button>
-              <button class="pickem-btn ${picked === "home" ? "selected" : ""}" data-ahl-vote="home" type="button">
-                <span>${escapeHtml(homeCode)}</span>
-                <span style="font-family:'Roboto Mono',monospace;font-size:13px;color:#fff;">${hP}%</span>
-              </button>
-            </div>
-            ${tot > 0 ? `
-              <div class="pickem-bar">
-                <div style="width:${aP}%;background:#3a86ff;"></div>
-                <div style="width:${tP}%;background:#f39c12;"></div>
-                <div style="width:${hP}%;background:#2ecc71;"></div>
-              </div>
-              <div style="font-size:10px;color:var(--silver-dim);text-align:center;margin-top:6px;">Всего голосов: ${tot}</div>
-            ` : '<div style="font-size:10px;color:var(--silver-dim);text-align:center;margin-top:8px;">Сделайте свой прогноз на матч</div>'}
-          </div>
-        `;
-      };
 
       let html = `
         <div class="detail-head-game">
@@ -606,9 +568,6 @@
           </div>
           <img class="team-logo" src="${escapeHtml(home.logo || homeFallback.logo || "")}" alt="" data-ahl-team-id="${escapeHtml(home.id || "")}" data-ahl-team-name="${escapeHtml(home.name || homeCode)}" style="cursor:pointer;" onerror="this.style.visibility='hidden'">
         </div>
-
-        <div class="section-title">Прогноз болельщиков (Pick'em)</div>
-        <div id="ahl-pickem-slot">${renderPickem(voteData)}</div>
 
         <div class="section-title">Сравнение показателей команд</div>
         <div class="card" style="padding:10px 14px;">
@@ -720,26 +679,6 @@
       }
 
       if (body) body.innerHTML = html;
-
-      const pickemSlot = document.getElementById("ahl-pickem-slot");
-      if (pickemSlot) {
-        pickemSlot.addEventListener("click", async (e) => {
-          const btn = e.target.closest("[data-ahl-vote]");
-          if (!btn) return;
-          const pick = btn.dataset.ahlVote;
-          const key = `nhl_pick_ahl_${gameId}`;
-          if (localStorage.getItem(key)) return;
-          localStorage.setItem(key, pick);
-          try {
-            const vRes = await fetch(`${API_BASE}/api/vote/ahl_${encodeURIComponent(gameId)}`, {
-              method: "POST",
-              headers: { "Content-Type": "application/json" },
-              body: JSON.stringify({ pick }),
-            });
-            pickemSlot.innerHTML = renderPickem(await vRes.json());
-          } catch (_) {}
-        });
-      }
     } catch (_) {
       if (body) body.innerHTML = '<div class="empty">Не удалось загрузить превью матча AHL</div>';
     }
