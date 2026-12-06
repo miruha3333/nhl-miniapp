@@ -4791,53 +4791,14 @@ function renderBoxTables(awayAbbrev, homeAbbrev) {
   });
 }
 
-function renderPregamePickemCard(gameId, awayAbbr, homeAbbr, voteData) {
-  const userPick = localStorage.getItem(`nhl_pick_${gameId}`) || "";
-  const total = voteData?.total || 0;
-  const aPct = voteData?.awayPct ?? 0;
-  const tPct = voteData?.tiePct ?? 0;
-  const hPct = voteData?.homePct ?? 0;
-
-  return `
-    <div class="card">
-      <div class="pregame-pickem-grid">
-        <button class="pickem-btn ${userPick === "away" ? "selected" : ""}" data-vote-pick="away" type="button">
-          <span>${escapeHtml(awayAbbr)}</span>
-          <span style="font-family:'Roboto Mono',monospace;font-size:13px;color:#fff;">${aPct}%</span>
-        </button>
-        <button class="pickem-btn ${userPick === "tie" ? "selected" : ""}" data-vote-pick="tie" type="button">
-          <span>Ничья (ОТ/Б)</span>
-          <span style="font-family:'Roboto Mono',monospace;font-size:13px;color:#fff;">${tPct}%</span>
-        </button>
-        <button class="pickem-btn ${userPick === "home" ? "selected" : ""}" data-vote-pick="home" type="button">
-          <span>${escapeHtml(homeAbbr)}</span>
-          <span style="font-family:'Roboto Mono',monospace;font-size:13px;color:#fff;">${hPct}%</span>
-        </button>
-      </div>
-      ${total > 0 ? `
-        <div class="pickem-bar">
-          <div style="width:${aPct}%;background:#3a86ff;"></div>
-          <div style="width:${tPct}%;background:#f39c12;"></div>
-          <div style="width:${hPct}%;background:#2ecc71;"></div>
-        </div>
-        <div style="font-size:10px;color:var(--silver-dim);text-align:center;margin-top:6px;">Всего голосов: ${total}</div>
-      ` : '<div style="font-size:10px;color:var(--silver-dim);text-align:center;margin-top:8px;">Сделайте свой прогноз на матч</div>'}
-    </div>
-  `;
-}
-
 // ПРЕДМАТЧЕВЫЙ ЦЕНТР
 async function openFutureGamePreview(gameId, awayAbbrev, homeAbbrev, awayLogo, homeLogo, dateStr) {
   openDetail({ type: "pregame", fn: () => openFutureGamePreview(gameId, awayAbbrev, homeAbbrev, awayLogo, homeLogo, dateStr) });
   const body = document.getElementById("detail-body");
 
   try {
-    const [res, voteRes] = await Promise.all([
-      fetch(`${API_BASE}/api/pregame/${encodeURIComponent(gameId)}?date=${encodeURIComponent(dateStr)}&away=${encodeURIComponent(awayAbbrev)}&home=${encodeURIComponent(homeAbbrev)}`),
-      fetch(`${API_BASE}/api/vote/${encodeURIComponent(gameId)}`).catch(() => null),
-    ]);
+    const res = await fetch(`${API_BASE}/api/pregame/${encodeURIComponent(gameId)}?date=${encodeURIComponent(dateStr)}&away=${encodeURIComponent(awayAbbrev)}&home=${encodeURIComponent(homeAbbrev)}`);
     const data = await res.json();
-    const voteData = voteRes && voteRes.ok ? await voteRes.json() : { total: 0, awayPct: 0, tiePct: 0, homePct: 0 };
 
     const away = data.awayTeam || {};
     const home = data.homeTeam || {};
@@ -4861,9 +4822,6 @@ async function openFutureGamePreview(gameId, awayAbbrev, homeAbbrev, awayLogo, h
         </div>
         <img class="team-logo" src="https://assets.nhle.com/logos/nhl/svg/${escapeHtml(homeCode)}_light.svg" alt="">
       </div>
-
-      <div class="section-title">Прогноз болельщиков (Pick'em)</div>
-      <div id="pregame-pickem-slot">${renderPregamePickemCard(gameId, awayCode, homeCode, voteData)}</div>
 
       <div class="section-title">Ожидаемые вратари</div>
       <div class="pregame-probables-grid">
@@ -5041,28 +4999,7 @@ async function openFutureGamePreview(gameId, awayAbbrev, homeAbbrev, awayLogo, h
       </div>
     `;
 
-    if (body) body.innerHTML = html;
-
-    const pickemSlot = document.getElementById("pregame-pickem-slot");
-    if (pickemSlot) {
-      pickemSlot.addEventListener("click", async (e) => {
-        const btn = e.target.closest("[data-vote-pick]");
-        if (!btn) return;
-        const pick = btn.dataset.votePick;
-        const storageKey = `nhl_pick_${gameId}`;
-        if (localStorage.getItem(storageKey)) return;
-        localStorage.setItem(storageKey, pick);
-        try {
-          const vRes = await fetch(`${API_BASE}/api/vote/${encodeURIComponent(gameId)}`, {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ pick }),
-          });
-          const updated = await vRes.json();
-          pickemSlot.innerHTML = renderPregamePickemCard(gameId, awayCode, homeCode, updated);
-        } catch (_) {}
-      });
-    }
+   if (body) body.innerHTML = html;
 
     const h2hBtn = document.getElementById("load-h2h-btn");
     if (h2hBtn) {
