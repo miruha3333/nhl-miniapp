@@ -2565,15 +2565,20 @@ function formatDraftStatHtml(reg, pos) {
   return `<span style="color:#3a86ff;">${gp}</span> <span style="color:#2ecc71;">${g}+${a}=${pts}</span>`;
 }
 
-async function hydrateDraftBatch(picks, startIdx, endIdx) {
-  const slice = picks.slice(startIdx, endIdx);
+let draftObserver = null;
+let draftRenderToken = 0;
+
+async function hydrateDraftIndices(picks, indices, token) {
   const batchSize = 5;
   const draftYearNum = Number(currentDraftYear) || 0;
 
-  for (let i = 0; i < slice.length; i += batchSize) {
-    const chunk = slice.slice(i, i + batchSize);
-    await Promise.all(chunk.map(async (p, offset) => {
-      const idx = startIdx + i + offset;
+  for (let i = 0; i < indices.length; i += batchSize) {
+    if (token !== draftRenderToken) return;
+    const chunk = indices.slice(i, i + batchSize);
+    await Promise.all(chunk.map(async (idx) => {
+      if (token !== draftRenderToken) return;
+      const p = picks[idx];
+      if (!p) return;
       const first = nameStr(p.firstName);
       const last = nameStr(p.lastName);
       const fullName = `${first} ${last}`.trim();
@@ -2601,6 +2606,7 @@ async function hydrateDraftBatch(picks, startIdx, endIdx) {
         let headshot = "https://assets.nhle.com/mugs/nhl/default-player.png";
 
         for (const candId of candIds) {
+          if (token !== draftRenderToken) return;
           try {
             const pRes = await fetch(`${API_BASE}/api/player/${encodeURIComponent(candId)}`);
             if (!pRes.ok) continue;
@@ -2619,13 +2625,12 @@ async function hydrateDraftBatch(picks, startIdx, endIdx) {
         if (matchedId) playerSearchCache.set(cacheKey, matchedId);
       }
 
+      if (token !== draftRenderToken) return;
       const imgEl = document.getElementById(`draft-img-${idx}`);
       if (imgEl && info.headshot) imgEl.src = info.headshot;
 
       const statEl = document.getElementById(`draft-stat-${idx}`);
-      if (statEl) {
-        statEl.innerHTML = info.statHtml;
-      }
+      if (statEl) statEl.innerHTML = info.statHtml;
 
       const linkEl = document.getElementById(`draft-link-${idx}`);
       if (linkEl && info.playerId) {
@@ -2664,7 +2669,7 @@ function renderDraftPicks() {
     const statHtml = cached ? cached.statHtml : '<span style="color:var(--silver-dim);">—</span>';
 
     return `
-      <div class="draft-pick-card">
+      <div class="draft-pick-card" data-draft-idx="${idx}">
         <div style="display:flex;align-items:center;gap:10px;min-width:0;flex:1;">
           <div style="font-family:'Roboto Mono',monospace;font-size:15px;font-weight:700;color:#fff;width:32px;text-align:center;flex-shrink:0;">
             #${pickNum}
@@ -2695,20 +2700,53 @@ function renderDraftPicks() {
     `;
   }).join("");
 
+  if (draftObserver) {
+    draftObserver.disconnect();
+    draftObserver = null;
+  }
+  const token = ++draftRenderToken;
+
+  if (!list.length) {
+    container.innerHTML = '<div class="empty">По выбранным фильтрам пики не найдены</div>';
+    return;
+  }
+
   container.innerHTML = html;
 
-  // Автоматическая загрузка: сначала первые 15 пиков, затем все остальные в фоновом режиме
-  (async () => {
-    await hydrateDraftBatch(list, 0, Math.min(list.length, 15));
-    if (list.length > 15) {
-      for (let start = 15; start < list.length; start += 10) {
-        // Если пользователь уже сменил раунд или вкладку, прерываем
-        if (currentDraftRound !== (document.querySelector("#draft-rounds-bar button.active")?.dataset.draftRound || "all")) break;
-        await hydrateDraftBatch(list, start, Math.min(list.length, start + 10));
-        await new Promise(r => setTimeout(r, 80));
-      }
+  if (typeof IntersectionObserver === "undefined") {
+    hydrateDraftIndices(list, list.slice(0, 15).map((_, i) => i), token);
+    return;
+  }
+
+  const queued = new Set();
+  let batchQueue = [];
+  let flushTimer = null;
+
+  const flushBatch = () => {
+    flushTimer = null;
+    if (!batchQueue.length || token !== draftRenderToken) return;
+    const toLoad = batchQueue.splice(0, batchQueue.length);
+    hydrateDraftIndices(list, toLoad, token);
+  };
+
+  draftObserver = new IntersectionObserver((entries) => {
+    if (token !== draftRenderToken) return;
+    entries.forEach((entry) => {
+      if (!entry.isIntersecting) return;
+      const idx = Number(entry.target.dataset.draftIdx);
+      draftObserver.unobserve(entry.target);
+      if (Number.isNaN(idx) || queued.has(idx)) return;
+      queued.add(idx);
+      batchQueue.push(idx);
+    });
+    if (batchQueue.length && !flushTimer) {
+      flushTimer = setTimeout(flushBatch, 60);
     }
-  })();
+  }, { rootMargin: "250px 0px" });
+
+  container.querySelectorAll(".draft-pick-card[data-draft-idx]").forEach(card => {
+    draftObserver.observe(card);
+  });
 }
 
 // 1. ВКЛАДКА: МАТЧИ
