@@ -4041,11 +4041,12 @@ function renderPlayerEdgeBlock(edge, position) {
       const locNames = { all: "Все зоны", high: "Опасная зона", mid: "Средняя зона", long: "Дальние броски" };
       edge.shotLocationSummary.forEach(loc => {
         if (loc.savePctg != null) {
+          const shotCnt = loc.shots ?? loc.shotsAgainst ?? loc.shotsOnGoal ?? loc.totalShots;
           cards.push(renderEdgeStatCard(
             locNames[loc.locationCode] || loc.locationCode,
             Number(loc.savePctg).toFixed(3),
             loc.savePctgPercentile,
-            `Бросков: ${loc.shotsAgainst ?? "—"}`
+            shotCnt != null ? `Бросков: ${shotCnt}` : ""
           ));
         }
       });
@@ -4333,7 +4334,7 @@ async function openPlayerDetail(playerId) {
     Promise.all([
       fetch(`${API_BASE}/api/edge/${edgeEndpoint}/${encodeURIComponent(playerId)}`).then(r => r.json()).catch(() => null),
       position === "G"
-        ? fetch(`${API_BASE}/api/moneypuck/goalies`).then(r => r.json()).catch(() => null)
+        ? fetch(`${API_BASE}/api/moneypuck/goalies?v=2`).then(r => r.json()).catch(() => null)
         : fetch(`${API_BASE}/api/moneypuck/skater/${encodeURIComponent(playerId)}`).then(r => r.json()).catch(() => null),
     ])
       .then(([edgeData, mpRes]) => {
@@ -5753,7 +5754,7 @@ async function renderTeamRecordsView(teamAbbrev) {
   if (!container) return;
   container.innerHTML = '<div class="loading">Загрузка истории и рекордов клуба...</div>';
   try {
-    const res = await fetch(`${API_BASE}/api/team-records/${encodeURIComponent(teamAbbrev)}`);
+    const res = await fetch(`${API_BASE}/api/team-records/${encodeURIComponent(teamAbbrev)}?v=2`);
     const data = await res.json();
     const tot = data?.totals;
     const cups = Array.isArray(data?.cupYears) ? data.cupYears : [];
