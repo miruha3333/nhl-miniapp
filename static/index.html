@@ -1795,6 +1795,7 @@ select.date-input option {
       <button id="leaders-rookies-btn">Новички</button>
       <button id="leaders-goalies-btn">Вратари</button>
       <button id="leaders-milestones-btn">🎯 Юбилеи</button>
+      <button id="leaders-mp-btn">📊 xG-лидеры</button>
       <button id="leaders-favs-btn">★ Избр.</button>
     </div>
 
@@ -2358,6 +2359,7 @@ function resetLeadersToSkaters() {
   document.getElementById("leaders-rookies-btn")?.classList.remove("active");
   document.getElementById("leaders-goalies-btn")?.classList.remove("active");
   document.getElementById("leaders-milestones-btn")?.classList.remove("active");
+  document.getElementById("leaders-mp-btn")?.classList.remove("active");
   document.getElementById("leaders-favs-btn")?.classList.remove("active");
 
   const sCat = document.getElementById("skater-categories");
@@ -3646,6 +3648,111 @@ async function loadMilestones() {
   }
 }
 
+let cachedMpSkatersLeaders = {};
+let currentMpLeaderTab = "xg";
+
+function renderMoneyPuckSkaterLeaders() {
+  const body = document.getElementById("players-body");
+  if (!body) return;
+
+  const tabs = [
+    { id: "xg", label: "Топ xG" },
+    { id: "unlucky", label: "Не везёт (xG > Г)" },
+    { id: "hot", label: "На кураже (Г > xG)" },
+    { id: "primaryA", label: "Первые пасы" },
+    { id: "penDrawn", label: "Удаления +/−" },
+    { id: "gameScore", label: "Game Score" },
+  ];
+
+  let html = `<div class="filter-chips-row" id="mp-leaders-bar" style="margin-bottom:10px;">
+    ${tabs.map(t => `<button class="filter-chip ${currentMpLeaderTab === t.id ? "active" : ""}" data-mp-tab="${t.id}" type="button">${t.label}</button>`).join("")}
+  </div>`;
+
+  const list = Array.isArray(cachedMpSkatersLeaders[currentMpLeaderTab]) ? cachedMpSkatersLeaders[currentMpLeaderTab] : [];
+  if (!list.length) {
+    html += '<div class="empty">Нет данных MoneyPuck за этот сезон</div>';
+    body.innerHTML = html;
+  } else {
+    html += list.map((p, idx) => {
+      let mainVal = "—";
+      let subNote = "";
+      if (currentMpLeaderTab === "xg") {
+        mainVal = `${p.xGoals}`;
+        subNote = `гол: ${p.goals} · xGF% ${val(p.onIceXgfPct)}%`;
+      } else if (currentMpLeaderTab === "unlucky") {
+        mainVal = `+${p.xgMinusGoals}`;
+        subNote = `xG ${p.xGoals} / забил ${p.goals}`;
+      } else if (currentMpLeaderTab === "hot") {
+        mainVal = `+${p.goalsAboveXg}`;
+        subNote = `забил ${p.goals} / xG ${p.xGoals}`;
+      } else if (currentMpLeaderTab === "primaryA") {
+        mainVal = `${p.primaryAssists}`;
+        subNote = `вторичных: ${p.secondaryAssists}`;
+      } else if (currentMpLeaderTab === "penDrawn") {
+        mainVal = `${p.penDiff > 0 ? "+" : ""}${p.penDiff}`;
+        subNote = `зараб. ${p.penaltiesDrawn} / удал. ${p.penaltiesTaken}`;
+      } else if (currentMpLeaderTab === "gameScore") {
+        mainVal = `${p.gameScore}`;
+        subNote = `xG ${p.xGoals} · xGF% ${val(p.onIceXgfPct)}%`;
+      }
+
+      return `
+        <div class="player-row" data-player-id="${escapeHtml(p.playerId)}">
+          <div class="rank">${idx + 1}</div>
+          <img class="headshot" src="https://assets.nhle.com/mugs/nhl/latest/${escapeHtml(p.playerId)}.png" alt="" onerror="this.src='https://assets.nhle.com/mugs/nhl/default-player.png'">
+          <div class="info">
+            <div class="pname">${escapeHtml(formatLeaderName(p))}</div>
+            <div class="pteam">
+              ${p.teamAbbrev ? `<img class="team-logo" src="https://assets.nhle.com/logos/nhl/svg/${escapeHtml(p.teamAbbrev)}_light.svg" alt="" onerror="this.style.display='none'">` : ""}
+              <span>${escapeHtml(p.teamAbbrev)} · ${escapeHtml(subNote)}</span>
+            </div>
+          </div>
+          <div class="pgames">${p.gamesPlayed}</div>
+          <div class="pvalue">${escapeHtml(mainVal)}</div>
+        </div>
+      `;
+    }).join("");
+    body.innerHTML = html;
+  }
+
+  document.querySelectorAll("#mp-leaders-bar button").forEach(btn => {
+    btn.onclick = () => {
+      currentMpLeaderTab = btn.dataset.mpTab || "xg";
+      renderMoneyPuckSkaterLeaders();
+    };
+  });
+}
+
+async function loadMoneyPuckSkaterLeaders() {
+  leadersMode = "moneypuck";
+  document.getElementById("leaders-mp-btn")?.classList.add("active");
+  document.getElementById("leaders-all-btn")?.classList.remove("active");
+  document.getElementById("leaders-def-btn")?.classList.remove("active");
+  document.getElementById("leaders-rookies-btn")?.classList.remove("active");
+  document.getElementById("leaders-goalies-btn")?.classList.remove("active");
+  document.getElementById("leaders-milestones-btn")?.classList.remove("active");
+  document.getElementById("leaders-favs-btn")?.classList.remove("active");
+
+  const sCat = document.getElementById("skater-categories");
+  if (sCat) sCat.style.display = "none";
+  const gCat = document.getElementById("goalie-categories");
+  if (gCat) gCat.style.display = "none";
+
+  const body = document.getElementById("players-body");
+  if (body) body.innerHTML = '<div class="loading">Загрузка xG-аналитики MoneyPuck...</div>';
+
+  try {
+    const seasonId = seasonIdFromEndDate(selectedSeasonEndDate);
+    const qs = seasonId ? `?season=${encodeURIComponent(seasonId)}` : "";
+    const res = await fetch(`${API_BASE}/api/moneypuck/skater-leaders${qs}`);
+    const data = await res.json();
+    cachedMpSkatersLeaders = data?.leaders || {};
+    renderMoneyPuckSkaterLeaders();
+  } catch (_) {
+    if (body) body.innerHTML = '<div class="empty">Не удалось загрузить xG-лидеров</div>';
+  }
+}
+
 async function renderFavoritePlayers() {
   leadersMode = "favorites";
   document.getElementById("leaders-favs-btn")?.classList.add("active");
@@ -3653,6 +3760,8 @@ async function renderFavoritePlayers() {
   document.getElementById("leaders-def-btn")?.classList.remove("active");
   document.getElementById("leaders-rookies-btn")?.classList.remove("active");
   document.getElementById("leaders-goalies-btn")?.classList.remove("active");
+  document.getElementById("leaders-milestones-btn")?.classList.remove("active");
+  document.getElementById("leaders-mp-btn")?.classList.remove("active");
   document.getElementById("leaders-milestones-btn")?.classList.remove("active");
 
   const sCat = document.getElementById("skater-categories");
@@ -4223,14 +4332,17 @@ async function openPlayerDetail(playerId) {
     const edgeEndpoint = position === "G" ? "goalie" : "skater";
     Promise.all([
       fetch(`${API_BASE}/api/edge/${edgeEndpoint}/${encodeURIComponent(playerId)}`).then(r => r.json()).catch(() => null),
-      position === "G" ? fetch(`${API_BASE}/api/moneypuck/goalies`).then(r => r.json()).catch(() => null) : Promise.resolve(null),
+      position === "G"
+        ? fetch(`${API_BASE}/api/moneypuck/goalies`).then(r => r.json()).catch(() => null)
+        : fetch(`${API_BASE}/api/moneypuck/skater/${encodeURIComponent(playerId)}`).then(r => r.json()).catch(() => null),
     ])
-      .then(([edgeData, mpGoaliesRes]) => {
+      .then(([edgeData, mpRes]) => {
         const slot = document.getElementById("player-edge-slot");
         if (!slot) return;
         let outHtml = "";
-        if (position === "G" && mpGoaliesRes?.goalies) {
-          const mp = mpGoaliesRes.goalies[String(playerId)] || mpGoaliesRes.goalies[fullName.toLowerCase()];
+
+        if (position === "G" && mpRes?.goalies) {
+          const mp = mpRes.goalies[String(playerId)] || mpRes.goalies[fullName.toLowerCase()];
           if (mp) {
             const gCol = mp.gsax >= 0 ? "#2ecc71" : "#ff4d4d";
             const gSign = mp.gsax > 0 ? "+" : "";
@@ -4238,16 +4350,50 @@ async function openPlayerDetail(playerId) {
               <div class="edge-grid" style="margin-bottom:8px;">
                 <div class="edge-card">
                   <div class="edge-label">GSAx (сверх ожидаемого)</div>
-                  <div class="edge-val-row"><div class="edge-val" style="color:${gCol};">${gSign}${mp.gsax.toFixed(1)}</div><span class="edge-pct-badge">MoneyPuck</span></div>
+                  <div class="edge-val-row"><div class="edge-val" style="color:${gCol};">${gSign}${mp.gsax.toFixed(1)}</div><span class="edge-pct-badge">${mp.gsax60 > 0 ? "+" : ""}${mp.gsax60}/60</span></div>
                 </div>
                 <div class="edge-card">
                   <div class="edge-label">Ожидаемые голы (xGA)</div>
-                  <div class="edge-val-row"><div class="edge-val">${mp.xGoalsAgainst}</div><span class="edge-pct-badge">${mp.gsax60 > 0 ? "+" : ""}${mp.gsax60}/60</span></div>
+                  <div class="edge-val-row"><div class="edge-val">${mp.xGoalsAgainst}</div><span class="edge-pct-badge">MoneyPuck</span></div>
                 </div>
+                ${mp.highDangerSvPct != null ? `
+                <div class="edge-card">
+                  <div class="edge-label">Сэйвы: Пятак / Средняя</div>
+                  <div class="edge-val-row"><div class="edge-val" style="font-size:13px;">${mp.highDangerSvPct}% <span style="color:var(--silver-dim);">/ ${val(mp.mediumDangerSvPct)}%</span></div></div>
+                </div>
+                <div class="edge-card">
+                  <div class="edge-label">Дальние · Контроль</div>
+                  <div class="edge-val-row"><div class="edge-val" style="font-size:13px;">${val(mp.lowDangerSvPct)}%</div><span class="edge-pct-badge">Отск: ${val(mp.rebounds)}/${val(mp.xRebounds)}</span></div>
+                </div>` : ""}
               </div>
             `;
           }
+        } else if (position !== "G" && mpRes?.skater) {
+          const s = mpRes.skater;
+          const diffCol = s.goalsAboveXg >= 0 ? "#2ecc71" : "#ff4d4d";
+          const diffStr = `${s.goalsAboveXg > 0 ? "+" : ""}${s.goalsAboveXg}`;
+          outHtml += `
+            <div class="edge-grid" style="margin-bottom:8px;">
+              <div class="edge-card">
+                <div class="edge-label">Ожидаемые голы (xG)</div>
+                <div class="edge-val-row"><div class="edge-val">${s.xGoals}</div><span class="edge-pct-badge" style="color:${diffCol};">Г−xG: ${diffStr}</span></div>
+              </div>
+              <div class="edge-card">
+                <div class="edge-label">On-Ice xGF% (5v5)</div>
+                <div class="edge-val-row"><div class="edge-val" style="color:${(s.onIceXgf5v5 ?? s.onIceXgfPct) >= 50 ? "#2ecc71" : "#ff4d4d"};">${val(s.onIceXgf5v5 ?? s.onIceXgfPct)}%</div><span class="edge-pct-badge">GameScore: ${s.gameScore}</span></div>
+              </div>
+              <div class="edge-card">
+                <div class="edge-label">Пасы: 1-е / 2-е</div>
+                <div class="edge-val-row"><div class="edge-val">${s.primaryAssists} <span style="color:var(--silver-dim);font-size:13px;">/ ${s.secondaryAssists}</span></div><span class="edge-pct-badge">Пятак: ${s.highDangerShots}</span></div>
+              </div>
+              <div class="edge-card">
+                <div class="edge-label">Удаления (зараб / получ)</div>
+                <div class="edge-val-row"><div class="edge-val">${s.penaltiesDrawn} <span style="color:var(--silver-dim);font-size:13px;">/ ${s.penaltiesTaken}</span></div><span class="edge-pct-badge" style="color:${s.penDiff >= 0 ? "#2ecc71" : "#ff4d4d"};">${s.penDiff > 0 ? "+" : ""}${s.penDiff}</span></div>
+              </div>
+            </div>
+          `;
         }
+
         outHtml += renderPlayerEdgeBlock(edgeData, position);
         slot.innerHTML = outHtml;
       })
@@ -5605,30 +5751,67 @@ async function openTeamDetail(teamAbbrev, teamName, teamLogo, explicitSeason = "
 async function renderTeamRecordsView(teamAbbrev) {
   const container = document.getElementById("team-tables-container");
   if (!container) return;
-  container.innerHTML = '<div class="loading">Загрузка истории клуба...</div>';
+  container.innerHTML = '<div class="loading">Загрузка истории и рекордов клуба...</div>';
   try {
     const res = await fetch(`${API_BASE}/api/team-records/${encodeURIComponent(teamAbbrev)}`);
     const data = await res.json();
     const tot = data?.totals;
     const cups = Array.isArray(data?.cupYears) ? data.cupYears : [];
+    const seasonRecords = Array.isArray(data?.seasonRecords) ? data.seasonRecords : [];
+    const records = Array.isArray(data?.records) ? data.records : [];
 
-    if (!tot) {
-      container.innerHTML = '<div class="empty">Историческая сводка для этого клуба недоступна</div>';
-      return;
+    let html = `<div class="section-title">История франшизы (${escapeHtml(data?.franchiseName || teamAbbrev)})</div>`;
+    if (tot) {
+      html += `
+        <div class="card">
+          <div class="bio-grid">
+            <div><div class="label">В лиге с</div><div class="value">${escapeHtml(val(data.firstSeason))} г.</div></div>
+            <div><div class="label">Кубки Стэнли</div><div class="value" style="color:#f1c40f;">🏆 ${tot.cups || cups.length}</div></div>
+            <div><div class="label">Всего игр / побед</div><div class="value">${tot.gamesPlayed} / ${tot.wins}</div></div>
+            <div><div class="label">Всего шайб</div><div class="value">${tot.goalsFor}</div></div>
+          </div>
+          ${cups.length ? `<div style="margin-top:10px;font-size:11px;color:#f1c40f;">Годы чемпионства: <strong>${escapeHtml(cups.join(", "))}</strong></div>` : ""}
+        </div>
+      `;
     }
 
-    container.innerHTML = `
-      <div class="section-title">История франшизы (${escapeHtml(data?.franchiseName || teamAbbrev)})</div>
-      <div class="card">
-        <div class="bio-grid">
-          <div><div class="label">В лиге с</div><div class="value">${escapeHtml(val(data.firstSeason))} г.</div></div>
-          <div><div class="label">Кубки Стэнли</div><div class="value" style="color:#f1c40f;">🏆 ${tot.cups || cups.length}</div></div>
-          <div><div class="label">Всего игр / побед</div><div class="value">${tot.gamesPlayed} / ${tot.wins}</div></div>
-          <div><div class="label">Всего шайб</div><div class="value">${tot.goalsFor}</div></div>
+    if (seasonRecords.length) {
+      html += `
+        <div class="section-title">Командные рекорды за сезон</div>
+        <div class="card" style="padding:0;">
+          ${seasonRecords.map(sr => `
+            <div class="h2h-game-row">
+              <div style="flex:1;">
+                <div style="font-size:12px;color:#fff;font-weight:600;">${escapeHtml(sr.label)}</div>
+                ${sr.season ? `<div style="font-size:10px;color:var(--silver-dim);">${escapeHtml(sr.season)}</div>` : ""}
+              </div>
+              <div style="font-family:'Roboto Mono',monospace;font-size:15px;font-weight:700;color:#3a86ff;">${escapeHtml(sr.value)}</div>
+            </div>
+          `).join("")}
         </div>
-        ${cups.length ? `<div style="margin-top:10px;font-size:11px;color:#f1c40f;">Годы чемпионства: <strong>${escapeHtml(cups.join(", "))}</strong></div>` : ""}
-      </div>
-    `;
+      `;
+    }
+
+    if (records.length) {
+      html += `
+        <div class="section-title">Рекорды игроков за всю историю клуба</div>
+        <div class="card" style="padding:0;">
+          ${records.map(r => `
+            <div class="h2h-game-row">
+              <div style="flex:1;">
+                <div style="font-size:11px;color:var(--silver-dim);">${escapeHtml(r.label)}</div>
+                <div style="font-family:'Oswald',sans-serif;font-weight:700;color:#fff;font-size:14px;">
+                  <span class="${r.playerId ? "player-link-inline" : ""}" ${r.playerId ? `data-player-id="${escapeHtml(r.playerId)}"` : `data-find-player="${escapeHtml(r.player)}"`}>${escapeHtml(r.player)}</span>
+                </div>
+              </div>
+              <div style="font-family:'Roboto Mono',monospace;font-size:16px;font-weight:700;color:#2ecc71;">${escapeHtml(r.value)}</div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    container.innerHTML = html || '<div class="empty">Историческая сводка недоступна</div>';
   } catch (_) {
     container.innerHTML = '<div class="empty">Не удалось загрузить историю клуба</div>';
   }
@@ -6642,6 +6825,7 @@ function initApp() {
   safeOn("leaders-def-btn", "click", () => setLeadersSubgroup("defensemen"));
   safeOn("leaders-rookies-btn", "click", () => setLeadersSubgroup("rookies"));
   safeOn("leaders-milestones-btn", "click", loadMilestones);
+  safeOn("leaders-mp-btn", "click", loadMoneyPuckSkaterLeaders);
   safeOn("leaders-favs-btn", "click", renderFavoritePlayers);
   safeOn("leaders-goalies-btn", "click", () => {
     if (currentLeague === "AHL" && window.AHL) {
@@ -6654,6 +6838,7 @@ function initApp() {
     document.getElementById("leaders-def-btn")?.classList.remove("active");
     document.getElementById("leaders-rookies-btn")?.classList.remove("active");
     document.getElementById("leaders-milestones-btn")?.classList.remove("active");
+    document.getElementById("leaders-mp-btn")?.classList.remove("active");
     document.getElementById("leaders-favs-btn")?.classList.remove("active");
 
     const sCat = document.getElementById("skater-categories");
