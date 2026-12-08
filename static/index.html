@@ -5697,6 +5697,7 @@ async function renderTeamRecordsView(teamAbbrev) {
     const data = await res.json();
     const tot = data?.totals;
     const cups = Array.isArray(data?.cupYears) ? data.cupYears : [];
+    const records = Array.isArray(data?.records) ? data.records : [];
     const awards = Array.isArray(data?.awards) ? data.awards : [];
 
     let html = `<div class="section-title">История франшизы (${escapeHtml(data?.franchiseName || teamAbbrev)})</div>`;
@@ -5714,7 +5715,26 @@ async function renderTeamRecordsView(teamAbbrev) {
       `;
     }
 
-    html += `<div class="section-title">Индивидуальные трофеи игроков клуба</div>`;
+    if (records.length) {
+      html += `
+        <div class="section-title">Рекорды игроков за всю историю клуба</div>
+        <div class="card" style="padding:0;">
+          ${records.map(r => `
+            <div class="h2h-game-row">
+              <div style="flex:1;">
+                <div style="font-size:11px;color:var(--silver-dim);">${escapeHtml(r.label)}</div>
+                <div style="font-family:'Oswald',sans-serif;font-weight:700;color:#fff;font-size:14px;">
+                  <span class="${r.playerId ? "player-link-inline" : ""}" ${r.playerId ? `data-player-id="${escapeHtml(r.playerId)}"` : `data-find-player="${escapeHtml(r.player)}"`}>${escapeHtml(r.player)}</span>
+                </div>
+              </div>
+              <div style="font-family:'Roboto Mono',monospace;font-size:16px;font-weight:700;color:#2ecc71;">${escapeHtml(r.value)}</div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+
+    html += `<div class="section-title">Индивидуальные трофеи игроков клуба (с 1995 г.)</div>`;
     if (!awards.length) {
       html += '<div class="empty">Записи об индивидуальных наградах не найдены</div>';
     } else {
