@@ -582,16 +582,70 @@ select.date-input option {
 }
 
 .advanced-standings-table {
-  min-width: 1420px;
+  min-width: 1550px;
 }
 
 .advanced-standings-table .standings-head,
 .advanced-standings-table .standings-row {
   display: grid;
-  grid-template-columns: 26px 32px 105px repeat(6, 46px) repeat(13, 62px);
+  grid-template-columns: 26px 32px 105px repeat(6, 46px) repeat(15, 62px);
   align-items: center;
   border-bottom: 1px solid var(--border);
 }
+
+.cap-bar-wrap {
+  width: 100%;
+  height: 10px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  overflow: hidden;
+  margin: 8px 0;
+}
+.cap-bar-fill {
+  height: 100%;
+  border-radius: 6px;
+  background: linear-gradient(90deg, #2ecc71, var(--accent));
+}
+
+.tsn-trade-card {
+  padding: 12px 14px;
+  border-bottom: 1px solid var(--border);
+}
+.tsn-trade-card:last-child { border-bottom: none; }
+.tsn-trade-grid {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 10px;
+  align-items: start;
+  margin-top: 6px;
+}
+.tsn-trade-side {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 8px 10px;
+  font-size: 11px;
+}
+.tsn-trade-head {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: "Oswald", sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+.tsn-trade-head img { width: 18px; height: 18px; object-fit: contain; }
+.line-combo-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 12px;
+}
+.line-combo-row:last-child { border-bottom: none; }
 
 .tx-player-link,
 .player-link-inline {
@@ -1709,6 +1763,8 @@ select.date-input option {
             <div class="sortable" data-adv-sort="faceoffWinPct" title="Выигранные вбрасывания">% Вбр</div>
             <div class="sortable" data-adv-sort="shotsForPerGame" title="Броски за игру">Б/И</div>
             <div class="sortable" data-adv-sort="shotsAgainstPerGame" title="Броски соперника за игру">БП/И</div>
+            <div class="sortable" data-adv-sort="xGoalsPct" title="Доля ожидаемых голов (MoneyPuck)">xGF%</div>
+            <div class="sortable" data-adv-sort="xGA60" title="Ожидаемые пропущенные за 60 мин">xGA/60</div>
             <div class="sortable" data-adv-sort="hits" title="Силовые приёмы за сезон">Хит</div>
             <div class="sortable" data-adv-sort="blockedShots" title="Блокированные броски">Блк</div>
             <div class="sortable" data-adv-sort="takeaways" title="Перехваты шайбы">Прх</div>
@@ -1738,6 +1794,7 @@ select.date-input option {
       <button id="leaders-def-btn">Защитники</button>
       <button id="leaders-rookies-btn">Новички</button>
       <button id="leaders-goalies-btn">Вратари</button>
+      <button id="leaders-milestones-btn">🎯 Юбилеи</button>
       <button id="leaders-favs-btn">★ Избр.</button>
     </div>
 
@@ -1763,6 +1820,7 @@ select.date-input option {
       <button data-goalie-sort="gamesStarted" title="Игры в стартовом составе">GS</button>
       <button data-goalie-sort="saves" title="Отраженные броски">SV</button>
       <button data-goalie-sort="shotsAgainst" title="Броски по воротам">SA</button>
+      <button data-goalie-sort="gsax" title="Спасено голов сверх ожидаемого (MoneyPuck)" style="grid-column:1/-1;">GSAx (сверх ожидаемого · MoneyPuck)</button>
     </div>
 
     <div class="card">
@@ -1937,6 +1995,7 @@ let cachedGoaliesList = [];
 let currentGoaliesLimit = 25;
 
 let cachedTransactionsList = [];
+let cachedTsnTradesList = [];
 let txSubTab = "transfers";
 let txTypeFilter = "all";
 let txTeamFilter = "ALL";
@@ -2298,6 +2357,7 @@ function resetLeadersToSkaters() {
   document.getElementById("leaders-def-btn")?.classList.remove("active");
   document.getElementById("leaders-rookies-btn")?.classList.remove("active");
   document.getElementById("leaders-goalies-btn")?.classList.remove("active");
+  document.getElementById("leaders-milestones-btn")?.classList.remove("active");
   document.getElementById("leaders-favs-btn")?.classList.remove("active");
 
   const sCat = document.getElementById("skater-categories");
@@ -3109,13 +3169,16 @@ async function loadAdvancedStandings() {
     const params = new URLSearchParams();
     if (seasonId) params.set("season", seasonId);
 
-    const [advRes, specRes] = await Promise.all([
+    const [advRes, specRes, mpRes] = await Promise.all([
       fetch(`${API_BASE}/api/advanced-team-stats?${params}`).catch(() => null),
       fetch(`${API_BASE}/api/team-special-teams?${params}`).catch(() => null),
+      fetch(`${API_BASE}/api/moneypuck/teams?${params}`).catch(() => null),
     ]);
 
     const advData = advRes ? await advRes.json() : null;
     const specData = specRes ? await specRes.json() : null;
+    const mpData = mpRes ? await mpRes.json() : null;
+    const mpTeams = mpData?.teams || {};
 
     const specMap = new Map();
     (specData?.teams || []).forEach(st => specMap.set(st.teamAbbrev, st));
@@ -3127,6 +3190,7 @@ async function loadAdvancedStandings() {
       const ab = st.teamAbbrev;
       const adv = advMap.get(ab) || {};
       const sp = specMap.get(ab) || {};
+      const mp = mpTeams[ab] || {};
 
       const totalWins = Number(st.wins || 0);
       const regWins = st.regulationWins != null ? Number(st.regulationWins) : null;
@@ -3160,6 +3224,8 @@ async function loadAdvancedStandings() {
         faceoffWinPct: adv.faceoffWinPct ?? sp.faceoffWinPct ?? st.faceoffWinPct ?? null,
         shotsForPerGame: adv.shotsForPerGame ?? sp.shotsForPerGame ?? null,
         shotsAgainstPerGame: adv.shotsAgainstPerGame ?? sp.shotsAgainstPerGame ?? null,
+        xGoalsPct: mp.xGoalsPct ?? null,
+        xGA60: mp.xGA60 ?? null,
         hits: adv.hits ?? null,
         blockedShots: adv.blockedShots ?? null,
         takeaways: adv.takeaways ?? null,
@@ -3211,6 +3277,8 @@ function renderAdvancedStandings() {
       <div class="num" style="color:#ffffff;">${formatPctCell(t.faceoffWinPct)}</div>
       <div class="num" style="color:#ffffff;">${val(t.shotsForPerGame)}</div>
       <div class="num" style="color:#ffffff;">${val(t.shotsAgainstPerGame)}</div>
+      <div class="num" style="color:${t.xGoalsPct != null ? (t.xGoalsPct >= 50 ? "#2ecc71" : "#ff4d4d") : "var(--silver-dim)"};font-weight:700;">${t.xGoalsPct != null ? `${t.xGoalsPct}%` : "—"}</div>
+      <div class="num" style="color:#ffffff;">${val(t.xGA60)}</div>
       <div class="num" style="color:#ffffff;">${val(t.hits)}</div>
       <div class="num" style="color:#ffffff;">${val(t.blockedShots)}</div>
       <div class="num" style="color:#2ecc71;">${val(t.takeaways)}</div>
@@ -3321,6 +3389,7 @@ function setLeadersSubgroup(group) {
   document.getElementById("leaders-def-btn")?.classList.toggle("active", group === "defensemen");
   document.getElementById("leaders-rookies-btn")?.classList.toggle("active", group === "rookies");
   document.getElementById("leaders-goalies-btn")?.classList.remove("active");
+  document.getElementById("leaders-milestones-btn")?.classList.remove("active");
   document.getElementById("leaders-favs-btn")?.classList.remove("active");
 
   const sCat = document.getElementById("skater-categories");
@@ -3439,9 +3508,14 @@ function renderGoaliesFromCache() {
   const visible = filtered.slice(0, currentGoaliesLimit);
 
   let html = renderPlayerListRows(visible, (player) => {
-    const rawVal = player[currentGoalieSortKey] ?? "—";
+    const rawVal = player[currentGoalieSortKey];
+    if (rawVal === undefined || rawVal === null || rawVal === "") return "—";
     if (currentGoalieSortKey === "savePctg") return Number(rawVal).toFixed(3);
     if (currentGoalieSortKey === "gaa") return Number(rawVal).toFixed(2);
+    if (currentGoalieSortKey === "gsax") {
+      const n = Number(rawVal);
+      return `${n > 0 ? "+" : ""}${n.toFixed(1)}`;
+    }
     return String(rawVal);
   });
 
@@ -3468,13 +3542,72 @@ async function loadGoalieCards() {
     const params = new URLSearchParams({ limit: "100" });
     if (seasonId) params.set("season", seasonId);
 
-    const res = await fetch(`${API_BASE}/api/goalie-leaders?${params}`);
+    const [res, mpRes] = await Promise.all([
+      fetch(`${API_BASE}/api/goalie-leaders?${params}`),
+      fetch(`${API_BASE}/api/moneypuck/goalies?${params}`).catch(() => null),
+    ]);
     const data = await res.json();
-    cachedGoaliesList = data.goalies || [];
+    const mpData = mpRes && mpRes.ok ? await mpRes.json() : {};
+    const mpGoalies = mpData?.goalies || {};
+
+    cachedGoaliesList = (data.goalies || []).map((g) => {
+      const mp = mpGoalies[String(g.id)] || mpGoalies[String(g.name || "").toLowerCase()] || null;
+      return {
+        ...g,
+        gsax: mp ? mp.gsax : null,
+      };
+    });
     currentGoaliesLimit = 25;
     renderGoaliesFromCache();
   } catch (error) {
     if (body) body.innerHTML = '<div class="empty">Не удалось загрузить вратарей</div>';
+  }
+}
+
+async function loadMilestones() {
+  leadersMode = "milestones";
+  document.getElementById("leaders-milestones-btn")?.classList.add("active");
+  document.getElementById("leaders-all-btn")?.classList.remove("active");
+  document.getElementById("leaders-def-btn")?.classList.remove("active");
+  document.getElementById("leaders-rookies-btn")?.classList.remove("active");
+  document.getElementById("leaders-goalies-btn")?.classList.remove("active");
+  document.getElementById("leaders-favs-btn")?.classList.remove("active");
+
+  const sCat = document.getElementById("skater-categories");
+  if (sCat) sCat.style.display = "none";
+  const gCat = document.getElementById("goalie-categories");
+  if (gCat) gCat.style.display = "none";
+
+  const body = document.getElementById("players-body");
+  if (body) body.innerHTML = '<div class="loading">Поиск игроков на пороге рекордов...</div>';
+
+  try {
+    const res = await fetch(`${API_BASE}/api/milestones`);
+    const data = await res.json();
+    const list = Array.isArray(data?.milestones) ? data.milestones : [];
+    if (!list.length) {
+      if (body) body.innerHTML = '<div class="empty">Ближайшие юбилеи не найдены</div>';
+      return;
+    }
+
+    body.innerHTML = list.map((m, idx) => `
+      <div class="player-row" data-player-id="${escapeHtml(m.playerId)}">
+        <div class="rank">${idx + 1}</div>
+        <img class="headshot" src="${escapeHtml(m.headshot)}" alt="" onerror="this.src='https://assets.nhle.com/mugs/nhl/default-player.png'">
+        <div class="info">
+          <div class="pname">${escapeHtml(m.name)}</div>
+          <div class="pteam">
+            ${m.teamAbbrev ? `<img class="team-logo" src="https://assets.nhle.com/logos/nhl/svg/${escapeHtml(m.teamAbbrev)}_light.svg" alt="" onerror="this.style.display='none'">` : ""}
+            <span>${escapeHtml(m.teamAbbrev)} · сейчас ${m.current} из ${m.target} ${escapeHtml(m.milestoneLabel)}</span>
+          </div>
+        </div>
+        <div style="font-family:'Roboto Mono',monospace;font-size:12px;font-weight:700;color:${m.remaining === 0 ? "#2ecc71" : "#f39c12"};text-align:right;white-space:nowrap;">
+          ${m.remaining === 0 ? "✓ Достигнуто" : `осталось ${m.remaining}`}
+        </div>
+      </div>
+    `).join("");
+  } catch (_) {
+    if (body) body.innerHTML = '<div class="empty">Не удалось загрузить юбилеи</div>';
   }
 }
 
@@ -3485,6 +3618,7 @@ async function renderFavoritePlayers() {
   document.getElementById("leaders-def-btn")?.classList.remove("active");
   document.getElementById("leaders-rookies-btn")?.classList.remove("active");
   document.getElementById("leaders-goalies-btn")?.classList.remove("active");
+  document.getElementById("leaders-milestones-btn")?.classList.remove("active");
 
   const sCat = document.getElementById("skater-categories");
   if (sCat) sCat.style.display = "none";
@@ -3996,6 +4130,7 @@ async function openPlayerDetail(playerId) {
         <div><div class="label">Рост / Вес</div><div class="value">${player.heightInCentimeters ? `${player.heightInCentimeters} см` : "—"} / ${player.weightInKilograms ? `${player.weightInKilograms} кг` : "—"}</div></div>
         <div><div class="label">Хват</div><div class="value">${escapeHtml(val(player.shootsCatches))}</div></div>
         <div style="grid-column:1/-1;"><div class="label">Драфт</div><div class="value">${escapeHtml(draftText)}</div></div>
+        <div style="grid-column:1/-1;" id="player-contract-slot"><div class="label">Контракт (Salary Cap)</div><div class="value" style="color:var(--silver-dim);font-size:12px;">Загрузка контракта...</div></div>
       </div>
 
       <div class="section-title">NHL EDGE (Трекинг текущего сезона)</div>
@@ -4050,6 +4185,30 @@ async function openPlayerDetail(playerId) {
         if (slot) slot.innerHTML = renderPlayerGameLogTable(gameLog, position, true);
       };
     }
+
+    fetch(`${API_BASE}/api/contracts/player/${encodeURIComponent(playerId)}`)
+      .then(r => r.json())
+      .then(cData => {
+        const slot = document.getElementById("player-contract-slot");
+        if (!slot) return;
+        const c = cData?.contract;
+        if (!c || !c.capHit) {
+          slot.innerHTML = `<div class="label">Контракт (Salary Cap)</div><div class="value" style="color:var(--silver-dim);">Нет активного контракта NHL</div>`;
+          return;
+        }
+        const term = c.termYears ? `${c.termYears} г.` : "";
+        const end = c.endSeason ? `до ${c.endSeason}` : "";
+        const exp = c.expiryStatus ? `(${c.expiryStatus})` : "";
+        const cl = Array.isArray(c.clauses) && c.clauses.length ? ` · <span style="color:#f39c12;">${escapeHtml(c.clauses.join(", "))}</span>` : "";
+        slot.innerHTML = `
+          <div class="label">Контракт (Salary Cap)</div>
+          <div class="value" style="color:#2ecc71;">${escapeHtml(c.capHitText)} / год <span style="color:#fff;font-weight:400;">${escapeHtml([term, end, exp].filter(Boolean).join(" "))}</span>${cl}</div>
+        `;
+      })
+      .catch(() => {
+        const slot = document.getElementById("player-contract-slot");
+        if (slot) slot.innerHTML = `<div class="label">Контракт (Salary Cap)</div><div class="value" style="color:var(--silver-dim);">Данные недоступны</div>`;
+      });
 
     const edgeEndpoint = position === "G" ? "goalie" : "skater";
     fetch(`${API_BASE}/api/edge/${edgeEndpoint}/${encodeURIComponent(playerId)}`)
@@ -4646,11 +4805,80 @@ async function openGameDetail(gameId, awayAbbrev, homeAbbrev, awayLogo, homeLogo
       html += "</div>";
     }
 
+    html += '<div id="game-shifts-slot"></div>';
     html += '<div id="boxscore-tables-container"></div>';
 
     if (body) body.innerHTML = html;
 
     renderBoxTables(awayAbbrev, homeAbbrev);
+
+    if (isLive || isFinal) {
+      const shSlot = document.getElementById("game-shifts-slot");
+      if (shSlot) {
+        fetch(`${API_BASE}/api/shifts/${encodeURIComponent(gameId)}`)
+          .then(r => r.json())
+          .then(shData => {
+            if (!shData || (!shData.away?.players?.length && !shData.home?.players?.length)) return;
+            const fmtMinSec = (sec) => `${Math.floor(sec / 60)}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
+            let activeSide = "away";
+
+            const drawShifts = () => {
+              const sideObj = shData[activeSide] || { players: [], lines: { forwards: [], defense: [] } };
+              const fLines = sideObj.lines?.forwards || [];
+              const dLines = sideObj.lines?.defense || [];
+              const pls = sideObj.players || [];
+
+              let out = `
+                <div class="section-title">Звенья и смены в матче (Shift Charts)</div>
+                <div class="cat-row" style="margin-bottom:8px;">
+                  <button id="sh-btn-away" class="${activeSide === "away" ? "active" : ""}" type="button">${escapeHtml(awayAbbrev)}</button>
+                  <button id="sh-btn-home" class="${activeSide === "home" ? "active" : ""}" type="button">${escapeHtml(homeAbbrev)}</button>
+                </div>
+              `;
+
+              if (fLines.length || dLines.length) {
+                out += `<div class="card" style="padding:0;margin-bottom:10px;">`;
+                fLines.forEach((ln, idx) => {
+                  const pLinks = ln.players.map(p => `<span class="player-link-inline" data-player-id="${escapeHtml(p.id)}">${escapeHtml(formatShortName(p.name))}</span>`).join(" — ");
+                  out += `<div class="line-combo-row"><span style="color:var(--silver-dim);font-family:'Oswald',sans-serif;width:24px;">З${idx + 1}</span><div style="flex:1;">${pLinks}</div><span style="font-family:'Roboto Mono',monospace;font-size:11px;color:#2ecc71;">${ln.sharedMin} м</span></div>`;
+                });
+                dLines.forEach((ln, idx) => {
+                  const pLinks = ln.players.map(p => `<span class="player-link-inline" data-player-id="${escapeHtml(p.id)}">${escapeHtml(formatShortName(p.name))}</span>`).join(" — ");
+                  out += `<div class="line-combo-row"><span style="color:var(--silver-dim);font-family:'Oswald',sans-serif;width:24px;">П${idx + 1}</span><div style="flex:1;">${pLinks}</div><span style="font-family:'Roboto Mono',monospace;font-size:11px;color:#3a86ff;">${ln.sharedMin} м</span></div>`;
+                });
+                out += `</div>`;
+              }
+
+              if (pls.length) {
+                out += `
+                  <div class="table-scroll"><table class="stat-table">
+                    <thead><tr><th>Игрок</th><th>См</th><th>Ср.см</th><th>5v5</th><th>Больш</th><th>Меньш</th></tr></thead>
+                    <tbody>
+                      ${pls.map(p => `
+                        <tr class="clickable-row" data-player-id="${escapeHtml(p.playerId)}">
+                          <td>${escapeHtml(formatShortName(p.name))}</td>
+                          <td class="num">${p.shifts}</td>
+                          <td class="num">${p.avgShiftSec}с</td>
+                          <td class="num">${fmtMinSec(p.sec5v5)}</td>
+                          <td class="num" style="color:#2ecc71;">${fmtMinSec(p.secPP)}</td>
+                          <td class="num" style="color:#f39c12;">${fmtMinSec(p.secPK)}</td>
+                        </tr>
+                      `).join("")}
+                    </tbody>
+                  </table></div>
+                `;
+              }
+
+              shSlot.innerHTML = out;
+              const ab = document.getElementById("sh-btn-away");
+              const hb = document.getElementById("sh-btn-home");
+              if (ab) ab.onclick = () => { activeSide = "away"; drawShifts(); };
+              if (hb) hb.onclick = () => { activeSide = "home"; drawShifts(); };
+            };
+            drawShifts();
+          }).catch(() => {});
+      }
+    }
 
     if (!existingVideoHtml && isFinal) {
       const slot = document.getElementById("video-recap-slot");
@@ -4920,7 +5148,7 @@ async function openFutureGamePreview(gameId, awayAbbrev, homeAbbrev, awayLogo, h
       `;
     });
 
-    html += `</div>`;
+    html += `<div id="pregame-xg-row"></div></div><div id="pregame-mp-lines-slot"></div>`;
 
     if ((topScorers.away?.length || 0) > 0 || (topScorers.home?.length || 0) > 0) {
       const renderScorerCol = (list, teamLabel) => `
@@ -5038,6 +5266,57 @@ async function openFutureGamePreview(gameId, awayAbbrev, homeAbbrev, awayLogo, h
     `;
 
    if (body) body.innerHTML = html;
+
+    Promise.all([
+      fetch(`${API_BASE}/api/moneypuck/teams`).then(r => r.json()).catch(() => null),
+      fetch(`${API_BASE}/api/moneypuck/lines/${encodeURIComponent(awayCode)}`).then(r => r.json()).catch(() => null),
+      fetch(`${API_BASE}/api/moneypuck/lines/${encodeURIComponent(homeCode)}`).then(r => r.json()).catch(() => null),
+    ]).then(([mpT, aLines, hLines]) => {
+      const xgRow = document.getElementById("pregame-xg-row");
+      const aMp = mpT?.teams?.[awayCode];
+      const hMp = mpT?.teams?.[homeCode];
+      if (xgRow && (aMp || hMp)) {
+        const aVal = aMp?.xGoalsPct ?? null;
+        const hVal = hMp?.xGoalsPct ?? null;
+        const aCol = aVal != null && hVal != null && aVal !== hVal ? (aVal > hVal ? "#2ecc71" : "#ff4d4d") : "#ffffff";
+        const hCol = aVal != null && hVal != null && aVal !== hVal ? (hVal > aVal ? "#2ecc71" : "#ff4d4d") : "#ffffff";
+        xgRow.innerHTML = `
+          <div class="comp-row">
+            <div class="val away" style="color:${aCol} !important;font-weight:700;">${aVal != null ? `${aVal}%` : "—"}</div>
+            <div class="metric">Ожидаемые голы (xGF%)</div>
+            <div class="val home" style="color:${hCol} !important;font-weight:700;">${hVal != null ? `${hVal}%` : "—"}</div>
+          </div>
+        `;
+      }
+
+      const lSlot = document.getElementById("pregame-mp-lines-slot");
+      if (lSlot && (aLines?.forwards?.length || hLines?.forwards?.length)) {
+        const drawCol = (obj, code) => `
+          <div class="injury-team-col">
+            <h4>${escapeHtml(code)}</h4>
+            ${(obj?.forwards || []).slice(0, 2).map(l => `
+              <div class="injury-item">
+                <div class="injury-name" style="font-size:11px;">${escapeHtml(l.name)}</div>
+                <div class="injury-desc">xG%: <strong style="color:${l.xGoalsPct >= 50 ? "#2ecc71" : "#ff4d4d"};">${val(l.xGoalsPct)}%</strong> · ${l.iceTimeMin} мин</div>
+              </div>
+            `).join("")}
+            ${(obj?.defense || []).slice(0, 1).map(l => `
+              <div class="injury-item">
+                <div class="injury-name" style="font-size:11px;">🛡️ ${escapeHtml(l.name)}</div>
+                <div class="injury-desc">xG%: <strong style="color:${l.xGoalsPct >= 50 ? "#2ecc71" : "#ff4d4d"};">${val(l.xGoalsPct)}%</strong> · ${l.iceTimeMin} мин</div>
+              </div>
+            `).join("")}
+          </div>
+        `;
+        lSlot.innerHTML = `
+          <div class="section-title">Ведущие сочетания (5 на 5 · MoneyPuck)</div>
+          <div class="pregame-injuries-grid">
+            ${drawCol(aLines, awayCode)}
+            ${drawCol(hLines, homeCode)}
+          </div>
+        `;
+      }
+    }).catch(() => {});
 
     const h2hBtn = document.getElementById("load-h2h-btn");
     if (h2hBtn) {
@@ -5222,13 +5501,15 @@ async function openTeamDetail(teamAbbrev, teamName, teamLogo, explicitSeason = "
       <button id="btn-team-reg" class="${currentTeamType === "regular" ? "active" : ""}">Регулярный</button>
       <button id="btn-team-po" class="${currentTeamType === "playoff" ? "active" : ""}">Плей-офф</button>
       <button id="btn-team-sched">Расписание</button>
-      <button id="btn-team-edge">NHL EDGE</button>
+      <button id="btn-team-edge">EDGE</button>
+      <button id="btn-team-cap">Платёжка</button>
+      <button id="btn-team-records">Трофеи</button>
     </div>
     <div id="team-tables-container"><div class="loading">Загрузка состава команды...</div></div>
   `;
 
   function setTeamSubTab(activeId) {
-    ["btn-team-reg", "btn-team-po", "btn-team-sched", "btn-team-edge"].forEach(id => {
+    ["btn-team-reg", "btn-team-po", "btn-team-sched", "btn-team-edge", "btn-team-cap", "btn-team-records"].forEach(id => {
       document.getElementById(id)?.classList.toggle("active", id === activeId);
     });
   }
@@ -5272,7 +5553,124 @@ async function openTeamDetail(teamAbbrev, teamName, teamLogo, explicitSeason = "
     await renderTeamEdgeView(teamAbbrev, targetSeason);
   });
 
+  safeOn("btn-team-cap", "click", async () => {
+    setTeamSubTab("btn-team-cap");
+    await renderTeamCapView(teamAbbrev);
+  });
+
+  safeOn("btn-team-records", "click", async () => {
+    setTeamSubTab("btn-team-records");
+    await renderTeamRecordsView(teamAbbrev);
+  });
+
   await loadTeamTypeData(currentTeamType);
+}
+
+async function renderTeamCapView(teamAbbrev) {
+  const container = document.getElementById("team-tables-container");
+  if (!container) return;
+  container.innerHTML = '<div class="loading">Загрузка платёжной ведомости...</div>';
+  try {
+    const res = await fetch(`${API_BASE}/api/contracts/team/${encodeURIComponent(teamAbbrev)}`);
+    const data = await res.json();
+    const list = Array.isArray(data?.contracts) ? data.contracts : [];
+    const ceil = Number(data?.capCeiling || 104000000);
+    const used = Number(data?.capHitTotal || 0);
+    const space = Number(data?.capSpace ?? (ceil - used));
+    const pct = Math.min(100, Math.round((used / ceil) * 100));
+    const fmtM = (n) => `$${(Number(n) / 1000000).toFixed(2)}M`;
+
+    let html = `
+      <div class="section-title">Потолок зарплат (${escapeHtml(teamAbbrev)})</div>
+      <div class="card">
+        <div style="display:flex;justify-content:space-between;font-family:'Roboto Mono',monospace;font-size:12px;">
+          <span>Занято: <strong style="color:#fff;">${fmtM(used)}</strong></span>
+          <span>Потолок: <strong style="color:var(--silver-dim);">${fmtM(ceil)}</strong></span>
+        </div>
+        <div class="cap-bar-wrap"><div class="cap-bar-fill" style="width:${pct}%;${space < 0 ? "background:#ff4d4d;" : ""}"></div></div>
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:var(--silver-dim);">
+          <span>Свободно: <strong style="color:${space >= 0 ? "#2ecc71" : "#ff4d4d"};">${fmtM(space)}</strong></span>
+          ${data?.deadCap ? `<span>Выкупы/Удерж.: ${fmtM(data.deadCap)}</span>` : ""}
+        </div>
+      </div>
+    `;
+
+    if (!list.length) {
+      html += '<div class="empty">Контракты игроков пока не загружены</div>';
+    } else {
+      html += `
+        <div class="table-scroll"><table class="stat-table">
+          <thead><tr><th>Игрок</th><th>Поз</th><th>Кэпхит</th><th>До</th><th>Статус</th></tr></thead>
+          <tbody>
+            ${list.map(c => `
+              <tr class="clickable-row" ${c.playerId ? `data-player-id="${escapeHtml(c.playerId)}"` : `data-find-player="${escapeHtml(c.playerName)}" data-team="${escapeHtml(teamAbbrev)}"`}>
+                <td>${escapeHtml(c.playerName || "Игрок")}</td>
+                <td>${escapeHtml(val(c.position))}</td>
+                <td class="num" style="color:#2ecc71;font-weight:700;">${escapeHtml(c.capHitText)}</td>
+                <td class="num">${escapeHtml(val(c.endSeason))}</td>
+                <td>${escapeHtml(val(c.expiryStatus))}${c.clauses?.length ? ` <span style="color:#f39c12;font-size:10px;">${escapeHtml(c.clauses[0])}</span>` : ""}</td>
+              </tr>
+            `).join("")}
+          </tbody>
+        </table></div>
+      `;
+    }
+    container.innerHTML = html;
+  } catch (_) {
+    container.innerHTML = '<div class="empty">Не удалось загрузить платёжную ведомость</div>';
+  }
+}
+
+async function renderTeamRecordsView(teamAbbrev) {
+  const container = document.getElementById("team-tables-container");
+  if (!container) return;
+  container.innerHTML = '<div class="loading">Загрузка истории трофеев и рекордов...</div>';
+  try {
+    const res = await fetch(`${API_BASE}/api/team-records/${encodeURIComponent(teamAbbrev)}`);
+    const data = await res.json();
+    const tot = data?.totals;
+    const cups = Array.isArray(data?.cupYears) ? data.cupYears : [];
+    const awards = Array.isArray(data?.awards) ? data.awards : [];
+
+    let html = `<div class="section-title">История франшизы (${escapeHtml(data?.franchiseName || teamAbbrev)})</div>`;
+    if (tot) {
+      html += `
+        <div class="card">
+          <div class="bio-grid">
+            <div><div class="label">В лиге с</div><div class="value">${escapeHtml(val(data.firstSeason))} г.</div></div>
+            <div><div class="label">Кубки Стэнли</div><div class="value" style="color:#f1c40f;">🏆 ${tot.cups || cups.length}</div></div>
+            <div><div class="label">Всего игр / побед</div><div class="value">${tot.gamesPlayed} / ${tot.wins}</div></div>
+            <div><div class="label">Всего шайб</div><div class="value">${tot.goalsFor}</div></div>
+          </div>
+          ${cups.length ? `<div style="margin-top:10px;font-size:11px;color:#f1c40f;">Годы чемпионства: <strong>${escapeHtml(cups.join(", "))}</strong></div>` : ""}
+        </div>
+      `;
+    }
+
+    html += `<div class="section-title">Индивидуальные трофеи игроков клуба</div>`;
+    if (!awards.length) {
+      html += '<div class="empty">Записи об индивидуальных наградах не найдены</div>';
+    } else {
+      html += `
+        <div class="card" style="padding:0;">
+          ${awards.map(a => `
+            <div class="h2h-game-row">
+              <div style="font-family:'Roboto Mono',monospace;font-size:11px;color:var(--silver-dim);width:72px;">${escapeHtml(a.season)}</div>
+              <div style="flex:1;">
+                <div style="font-family:'Oswald',sans-serif;font-weight:700;color:#fff;">
+                  <span class="${a.playerId ? "player-link-inline" : ""}" ${a.playerId ? `data-player-id="${escapeHtml(a.playerId)}"` : `data-find-player="${escapeHtml(a.player)}"`}>${escapeHtml(a.player)}</span>
+                </div>
+                <div style="font-size:11px;color:#f1c40f;">${escapeHtml(a.trophy)}</div>
+              </div>
+            </div>
+          `).join("")}
+        </div>
+      `;
+    }
+    container.innerHTML = html;
+  } catch (_) {
+    container.innerHTML = '<div class="empty">Не удалось загрузить историю трофеев</div>';
+  }
 }
 
 async function renderTeamEdgeView(teamAbbrev, seasonId) {
@@ -5811,7 +6209,46 @@ function renderTransactionsList() {
     other: "",
   };
 
-  container.innerHTML = filtered.map(t => {
+  let tradesHtml = "";
+  if (txTypeFilter === "all" || txTypeFilter === "trade") {
+    let tsnFiltered = [...cachedTsnTradesList];
+    if (txTeamFilter && txTeamFilter !== "ALL") {
+      tsnFiltered = tsnFiltered.filter(tr => (tr.teams || []).some(s => s.teamAbbrev === txTeamFilter));
+    }
+    const maxTrades = txTypeFilter === "trade" ? 35 : 5;
+    tradesHtml = tsnFiltered.slice(0, maxTrades).map(tr => {
+      const s1 = tr.teams?.[0] || { teamAbbrev: "NHL", acquired: [] };
+      const s2 = tr.teams?.[1] || { teamAbbrev: "NHL", acquired: [] };
+      const drawSide = (side) => `
+        <div class="tsn-trade-side">
+          <div class="tsn-trade-head">
+            <img src="https://assets.nhle.com/logos/nhl/svg/${escapeHtml(side.teamAbbrev)}_light.svg" onerror="this.style.display='none'">
+            <span>${escapeHtml(side.teamAbbrev)} получил:</span>
+          </div>
+          ${(side.acquired || []).map(a => {
+            const pAttr = a.playerId
+              ? `class="player-link-inline" data-player-id="${escapeHtml(a.playerId)}"`
+              : (a.type === "player" ? `class="player-link-inline" data-find-player="${escapeHtml(a.name)}" data-team="${escapeHtml(side.teamAbbrev)}"` : "");
+            return `<div style="margin-top:2px;">• <span ${pAttr}>${escapeHtml(a.name)}</span></div>`;
+          }).join("") || '<div style="color:var(--silver-dim);">—</div>'}
+        </div>
+      `;
+      return `
+        <div class="tsn-trade-card">
+          <div class="tx-date">
+            <span>${escapeHtml(formatTxDate(tr.date))} · <span style="color:#3a86ff;font-weight:700;">ОФИЦИАЛЬНЫЙ ОБМЕН (TSN)</span></span>
+          </div>
+          <div class="tsn-trade-grid">
+            ${drawSide(s1)}
+            <div style="align-self:center;font-size:16px;color:var(--silver-dim);">⇄</div>
+            ${drawSide(s2)}
+          </div>
+        </div>
+      `;
+    }).join("");
+  }
+
+  const espnHtml = filtered.map(t => {
     const teamAbbr = normalizeTeamAbbr(t.team);
     const kind = classifyTransaction(t.description);
     const badge = typeBadges[kind] || "";
@@ -5827,6 +6264,8 @@ function renderTransactionsList() {
       </div>
     `;
   }).join("");
+
+  container.innerHTML = (tradesHtml + espnHtml) || '<div class="empty">По выбранным фильтрам переходов не найдено</div>';
 }
 
 async function loadTransactions(forceRefresh = false) {
@@ -5834,9 +6273,14 @@ async function loadTransactions(forceRefresh = false) {
   if (container) container.innerHTML = '<div class="loading">Загрузка свежих трансферов...</div>';
   try {
     const url = forceRefresh ? `${API_BASE}/api/transactions?refresh=1` : `${API_BASE}/api/transactions`;
-    const res = await fetch(url);
+    const [res, tradesRes] = await Promise.all([
+      fetch(url),
+      fetch(`${API_BASE}/api/trades`).catch(() => null),
+    ]);
     const data = await res.json();
+    const tradesData = tradesRes && tradesRes.ok ? await tradesRes.json() : {};
     cachedTransactionsList = Array.isArray(data.transactions) ? data.transactions : [];
+    cachedTsnTradesList = Array.isArray(tradesData?.trades) ? tradesData.trades : [];
     renderTransactionsList();
   } catch (err) {
     if (container) container.innerHTML = '<div class="empty">Не удалось загрузить трансферы</div>';
@@ -6220,6 +6664,7 @@ function initApp() {
   });
   safeOn("leaders-def-btn", "click", () => setLeadersSubgroup("defensemen"));
   safeOn("leaders-rookies-btn", "click", () => setLeadersSubgroup("rookies"));
+  safeOn("leaders-milestones-btn", "click", loadMilestones);
   safeOn("leaders-favs-btn", "click", renderFavoritePlayers);
   safeOn("leaders-goalies-btn", "click", () => {
     if (currentLeague === "AHL" && window.AHL) {
@@ -6231,6 +6676,7 @@ function initApp() {
     document.getElementById("leaders-all-btn")?.classList.remove("active");
     document.getElementById("leaders-def-btn")?.classList.remove("active");
     document.getElementById("leaders-rookies-btn")?.classList.remove("active");
+    document.getElementById("leaders-milestones-btn")?.classList.remove("active");
     document.getElementById("leaders-favs-btn")?.classList.remove("active");
 
     const sCat = document.getElementById("skater-categories");
