@@ -6354,79 +6354,98 @@ function renderTransactionsList() {
     other: "",
   };
 
-  let tradesHtml = "";
+  const badgeColors = {
+    trade: "#3a86ff",
+    sign: "#2ecc71",
+    waiver: "#f39c12",
+    farm: "#9ca3aa",
+    ir: "#ff4d4d",
+    other: "#9ca3aa",
+  };
+
+  const buildTsnTradeHtml = (tr) => {
+    const teams = Array.isArray(tr.teams) ? tr.teams : [];
+    const drawSide = (side) => `
+      <div class="tsn-trade-side">
+        <div class="tsn-trade-head">
+          <img src="https://assets.nhle.com/logos/nhl/svg/${escapeHtml(side.teamAbbrev)}_light.svg" onerror="this.style.display='none'">
+          <span>${escapeHtml(side.teamAbbrev)} получил:</span>
+        </div>
+        ${(side.acquired || []).map(a => {
+          const pAttr = a.playerId
+            ? `class="player-link-inline" data-player-id="${escapeHtml(a.playerId)}"`
+            : (a.type === "player" ? `class="player-link-inline" data-find-player="${escapeHtml(a.name)}" data-team="${escapeHtml(side.teamAbbrev)}"` : "");
+          const posBadge = a.pos ? ` <span style="color:var(--silver-dim);font-size:10px;">(${escapeHtml(a.pos)})</span>` : "";
+          return `<div style="margin-top:3px;">• <span ${pAttr}>${escapeHtml(a.name)}</span>${posBadge}</div>`;
+        }).join("") || '<div style="color:var(--silver-dim);">—</div>'}
+      </div>
+    `;
+
+    const gridHtml = teams.length === 2
+      ? `<div class="tsn-trade-grid">${drawSide(teams[0])}<div style="align-self:center;font-size:16px;color:var(--silver-dim);">⇄</div>${drawSide(teams[1])}</div>`
+      : `<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">${teams.map(drawSide).join("")}</div>`;
+
+    return `
+      <div class="tsn-trade-card">
+        <div class="tx-date">
+          <span>${escapeHtml(formatTxDate(tr.date))} · <span style="color:#3a86ff;font-weight:700;">ОФИЦИАЛЬНЫЙ ОБМЕН</span></span>
+          ${tr.isMajor ? '<span style="color:#f39c12;font-weight:700;">★ КРУПНЫЙ</span>' : ""}
+        </div>
+        ${gridHtml}
+        ${tr.notes ? `<div style="margin-top:6px;font-size:11px;color:var(--silver-dim);">ℹ ${escapeHtml(tr.notes)}</div>` : ""}
+      </div>
+    `;
+  };
+
+  const buildEspnTxHtml = (t) => {
+    const teamAbbr = normalizeTeamAbbr(t.team);
+    const kind = classifyTransaction(t.description);
+    const badge = typeBadges[kind] || "";
+    const accent = badgeColors[kind] || "#9ca3aa";
+    const translated = translateTransactionDescription(t.description || "", teamAbbr);
+
+    return `
+      <div class="tsn-trade-card">
+        <div class="tx-date">
+          <span>${escapeHtml(formatTxDate(t.date))}</span>
+          ${badge}
+        </div>
+        <div class="tsn-trade-side" style="border-left:3px solid ${accent};margin-top:6px;">
+          <div class="tsn-trade-head">
+            ${teamAbbr ? `<img src="https://assets.nhle.com/logos/nhl/svg/${escapeHtml(teamAbbr)}_light.svg" onerror="this.style.display='none'">` : ""}
+            <span>${escapeHtml(teamAbbr || "NHL")}</span>
+          </div>
+          <div class="tx-desc">${translated}</div>
+        </div>
+      </div>
+    `;
+  };
+
+  const timeline = [];
+
   if (txTypeFilter === "all" || txTypeFilter === "trade") {
     let tsnFiltered = [...cachedTsnTradesList];
     if (txTeamFilter && txTeamFilter !== "ALL") {
       tsnFiltered = tsnFiltered.filter(tr => (tr.teams || []).some(s => s.teamAbbrev === txTeamFilter));
     }
-    const maxTrades = txTypeFilter === "trade" ? 40 : 5;
-    tradesHtml = tsnFiltered.slice(0, maxTrades).map(tr => {
-      const teams = Array.isArray(tr.teams) ? tr.teams : [];
-      const drawSide = (side) => `
-        <div class="tsn-trade-side">
-          <div class="tsn-trade-head">
-            <img src="https://assets.nhle.com/logos/nhl/svg/${escapeHtml(side.teamAbbrev)}_light.svg" onerror="this.style.display='none'">
-            <span>${escapeHtml(side.teamAbbrev)} получил:</span>
-          </div>
-          ${(side.acquired || []).map(a => {
-            const pAttr = a.playerId
-              ? `class="player-link-inline" data-player-id="${escapeHtml(a.playerId)}"`
-              : (a.type === "player" ? `class="player-link-inline" data-find-player="${escapeHtml(a.name)}" data-team="${escapeHtml(side.teamAbbrev)}"` : "");
-            const posBadge = a.pos ? ` <span style="color:var(--silver-dim);font-size:10px;">(${escapeHtml(a.pos)})</span>` : "";
-            return `<div style="margin-top:3px;">• <span ${pAttr}>${escapeHtml(a.name)}</span>${posBadge}</div>`;
-          }).join("") || '<div style="color:var(--silver-dim);">—</div>'}
-        </div>
-      `;
-
-      let gridHtml = "";
-      if (teams.length === 2) {
-        gridHtml = `
-          <div class="tsn-trade-grid">
-            ${drawSide(teams[0])}
-            <div style="align-self:center;font-size:16px;color:var(--silver-dim);">⇄</div>
-            ${drawSide(teams[1])}
-          </div>
-        `;
-      } else {
-        gridHtml = `<div style="display:flex;flex-direction:column;gap:6px;margin-top:6px;">${teams.map(drawSide).join("")}</div>`;
-      }
-
-      return `
-        <div class="tsn-trade-card">
-          <div class="tx-date">
-            <span>${escapeHtml(formatTxDate(tr.date))} · <span style="color:#3a86ff;font-weight:700;">ОФИЦИАЛЬНЫЙ ОБМЕН</span></span>
-            ${tr.isMajor ? '<span style="color:#f39c12;font-weight:700;">★ КРУПНЫЙ</span>' : ""}
-          </div>
-          ${gridHtml}
-          ${tr.notes ? `<div style="margin-top:6px;font-size:11px;color:var(--silver-dim);">ℹ ${escapeHtml(tr.notes)}</div>` : ""}
-        </div>
-      `;
-    }).join("");
+    tsnFiltered.slice(0, txTypeFilter === "trade" ? 40 : 15).forEach(tr => {
+      timeline.push({ ts: Date.parse(tr.date || "") || 0, html: buildTsnTradeHtml(tr) });
+    });
   }
 
   const espnFiltered = cachedTsnTradesList.length > 0
     ? filtered.filter(t => classifyTransaction(t.description) !== "trade")
     : filtered;
 
-  const espnHtml = espnFiltered.map(t => {
-    const teamAbbr = normalizeTeamAbbr(t.team);
-    const kind = classifyTransaction(t.description);
-    const badge = typeBadges[kind] || "";
-    const translated = translateTransactionDescription(t.description || "", teamAbbr);
+  espnFiltered.forEach(t => {
+    timeline.push({ ts: Date.parse(t.date || "") || 0, html: buildEspnTxHtml(t) });
+  });
 
-    return `
-      <div class="tx-item">
-        <div class="tx-date">
-          <span>${escapeHtml(formatTxDate(t.date))} · <span class="tx-team">${escapeHtml(teamAbbr || "NHL")}</span></span>
-          ${badge}
-        </div>
-        <div class="tx-desc">${translated}</div>
-      </div>
-    `;
-  }).join("");
+  timeline.sort((a, b) => b.ts - a.ts);
 
-  container.innerHTML = (tradesHtml + espnHtml) || '<div class="empty">По выбранным фильтрам переходов не найдено</div>';
+  container.innerHTML = timeline.length
+    ? timeline.slice(0, 65).map(item => item.html).join("")
+    : '<div class="empty">По выбранным фильтрам переходов не найдено</div>';
 }
 
 async function loadTransactions(forceRefresh = false) {
