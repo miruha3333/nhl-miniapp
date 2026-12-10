@@ -1995,8 +1995,10 @@ let currentGoalieSortAsc = false;
 let cachedGoaliesList = [];
 let currentGoaliesLimit = 25;
 
+const USE_TG_TRANSFERS = true; // <-- Поставьте false, чтобы мгновенно вернуться к API (ESPN + TSN)!
 let cachedTransactionsList = [];
 let cachedTsnTradesList = [];
+let cachedTgTransfersList = [];
 let txSubTab = "transfers";
 let txTypeFilter = "all";
 let txTeamFilter = "ALL";
@@ -6328,9 +6330,79 @@ function translateTransactionDescription(rawDesc, teamAbbr = "") {
   return safeHtml;
 }
 
+function formatTgTransferText(rawText, teamAbbr) {
+  const re = /\b([A-Z][a-zA-Z'\-]+(?:\s+[A-Z][a-zA-Z'\-]+){1,2})\s*\((C|LW|RW|D|G|F|W|LD|RD)\)/g;
+  let out = "";
+  let lastIdx = 0;
+  let match;
+  while ((match = re.exec(rawText)) !== null) {
+    out += escapeHtml(rawText.slice(lastIdx, match.index));
+    const pName = match[1].trim();
+    const pos = match[2].trim();
+    out += `<span class="player-link-inline" data-find-player="${escapeHtml(pName)}" data-team="${escapeHtml(teamAbbr || "")}" data-pos="${escapeHtml(pos)}">${escapeHtml(pName)}</span> (${escapeHtml(pos)})`;
+    lastIdx = re.lastIndex;
+  }
+  out += escapeHtml(rawText.slice(lastIdx));
+  return out.replace(/\n/g, "<br>");
+}
+
+function renderTgTransfersList(container) {
+  let list = [...cachedTgTransfersList];
+  if (txTeamFilter && txTeamFilter !== "ALL") {
+    list = list.filter(item => item.team === txTeamFilter);
+  }
+  if (txTypeFilter !== "all") {
+    list = list.filter(item => item.kind === txTypeFilter);
+  }
+
+  if (!list.length) {
+    container.innerHTML = '<div class="empty">По выбранным фильтрам записей не найдено</div>';
+    return;
+  }
+
+  const badgeMeta = {
+    trade: { label: "ОБМЕН", color: "#3a86ff" },
+    sign: { label: "КОНТРАКТ", color: "#2ecc71" },
+    waiver: { label: "ОТКАЗЫ", color: "#f39c12" },
+    farm: { label: "ФАРМ", color: "#9ca3aa" },
+    ir: { label: "СОСТАВ / ТРАВМА", color: "#ff4d4d" },
+    other: { label: "НОВОСТЬ", color: "#9ca3aa" },
+  };
+
+  container.innerHTML = list.map(item => {
+    const meta = badgeMeta[item.kind] || badgeMeta.other;
+    const teamAbbr = item.team || "";
+    const formattedBody = formatTgTransferText(item.text || "", teamAbbr);
+
+    return `
+      <div class="tsn-trade-card">
+        <div class="tx-date">
+          <span>${escapeHtml(formatTxDate(item.date))}</span>
+          <span style="color:${meta.color};font-weight:700;">${meta.label}</span>
+        </div>
+        <div class="tsn-trade-side" style="border-left:3px solid ${meta.color};margin-top:6px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+            <div class="tsn-trade-head" style="margin-bottom:0;">
+              ${teamAbbr ? `<img src="https://assets.nhle.com/logos/nhl/svg/${escapeHtml(teamAbbr)}_light.svg" onerror="this.style.display='none'">` : ""}
+              <span>${escapeHtml(teamAbbr || "NHL")}</span>
+            </div>
+            ${item.link ? `<a href="${escapeHtml(item.link)}" target="_blank" rel="noopener" style="font-size:10px;color:#29b6f6;text-decoration:none;">Telegram ↗</a>` : ""}
+          </div>
+          <div class="tx-desc">${formattedBody}</div>
+        </div>
+      </div>
+    `;
+  }).join("");
+}
+
 function renderTransactionsList() {
   const container = document.getElementById("transactions-list");
   if (!container) return;
+
+  if (USE_TG_TRANSFERS) {
+    renderTgTransfersList(container);
+    return;
+  }
 
   let filtered = [...cachedTransactionsList];
   if (txTeamFilter && txTeamFilter !== "ALL") {
@@ -6452,6 +6524,15 @@ async function loadTransactions(forceRefresh = false) {
   const container = document.getElementById("transactions-list");
   if (container) container.innerHTML = '<div class="loading">Загрузка свежих трансферов...</div>';
   try {
+    if (USE_TG_TRANSFERS) {
+      const url = forceRefresh ? `${API_BASE}/api/tg-transfers?refresh=1` : `${API_BASE}/api/tg-transfers`;
+      const res = await fetch(url);
+      const data = await res.json();
+      cachedTgTransfersList = Array.isArray(data?.items) ? data.items : [];
+      renderTransactionsList();
+      return;
+    }
+
     const url = forceRefresh ? `${API_BASE}/api/transactions?refresh=1` : `${API_BASE}/api/transactions`;
     const [res, tradesRes] = await Promise.all([
       fetch(url),
