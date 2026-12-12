@@ -1999,6 +1999,7 @@ const USE_TG_TRANSFERS = true; // <-- Поставьте false, чтобы мг�
 let cachedTransactionsList = [];
 let cachedTsnTradesList = [];
 let cachedTgTransfersList = [];
+let tgTransfersNextBefore = null;
 let txSubTab = "transfers";
 let txTypeFilter = "all";
 let txTeamFilter = "ALL";
@@ -6331,14 +6332,14 @@ function translateTransactionDescription(rawDesc, teamAbbr = "") {
 }
 
 function formatTgTransferText(rawText, teamAbbr) {
-  const re = /\b([A-Z][a-zA-Z'\-]+(?:\s+[A-Z][a-zA-Z'\-]+){1,2})\s*\((C|LW|RW|D|G|F|W|LD|RD)\)/g;
+  const re = /(^|[^a-zA-Z0-9\u00C0-\u024F])([A-Z\u00C0-\u024F][a-zA-Z\u00C0-\u024F'.\-]*(?:\s+(?:(?:de|van|von|la|le|da)\s+)?[A-Z\u00C0-\u024F][a-zA-Z\u00C0-\u024F'.\-]*){1,3})\s*\((C|LW|RW|D|G|F|W|LD|RD)\)/g;
   let out = "";
   let lastIdx = 0;
   let match;
   while ((match = re.exec(rawText)) !== null) {
-    out += escapeHtml(rawText.slice(lastIdx, match.index));
-    const pName = match[1].trim();
-    const pos = match[2].trim();
+    out += escapeHtml(rawText.slice(lastIdx, match.index) + match[1]);
+    const pName = match[2].trim();
+    const pos = match[3].trim();
     out += `<span class="player-link-inline" data-find-player="${escapeHtml(pName)}" data-team="${escapeHtml(teamAbbr || "")}" data-pos="${escapeHtml(pos)}">${escapeHtml(pName)}</span> (${escapeHtml(pos)})`;
     lastIdx = re.lastIndex;
   }
@@ -6355,11 +6356,6 @@ function renderTgTransfersList(container) {
     list = list.filter(item => item.kind === txTypeFilter);
   }
 
-  if (!list.length) {
-    container.innerHTML = '<div class="empty">По выбранным фильтрам записей не найдено</div>';
-    return;
-  }
-
   const badgeMeta = {
     trade: { label: "ОБМЕН", color: "#3a86ff" },
     sign: { label: "КОНТРАКТ", color: "#2ecc71" },
@@ -6369,30 +6365,43 @@ function renderTgTransfersList(container) {
     other: { label: "НОВОСТЬ", color: "#9ca3aa" },
   };
 
-  container.innerHTML = list.map(item => {
-    const meta = badgeMeta[item.kind] || badgeMeta.other;
-    const teamAbbr = item.team || "";
-    const formattedBody = formatTgTransferText(item.text || "", teamAbbr);
+  let html = list.length
+    ? list.map(item => {
+        const meta = badgeMeta[item.kind] || badgeMeta.other;
+        const teamAbbr = item.team || "";
+        const formattedBody = formatTgTransferText(item.text || "", teamAbbr);
 
-    return `
-      <div class="tsn-trade-card">
-        <div class="tx-date">
-          <span>${escapeHtml(formatTxDate(item.date))}</span>
-          <span style="color:${meta.color};font-weight:700;">${meta.label}</span>
-        </div>
-        <div class="tsn-trade-side" style="border-left:3px solid ${meta.color};margin-top:6px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
-            <div class="tsn-trade-head" style="margin-bottom:0;">
-              ${teamAbbr ? `<img src="https://assets.nhle.com/logos/nhl/svg/${escapeHtml(teamAbbr)}_light.svg" onerror="this.style.display='none'">` : ""}
-              <span>${escapeHtml(teamAbbr || "NHL")}</span>
+        return `
+          <div class="tsn-trade-card">
+            <div class="tx-date">
+              <span>${escapeHtml(formatTxDate(item.date))}</span>
+              <span style="color:${meta.color};font-weight:700;">${meta.label}</span>
             </div>
-            ${item.link ? `<a href="${escapeHtml(item.link)}" target="_blank" rel="noopener" style="font-size:10px;color:#29b6f6;text-decoration:none;">Telegram ↗</a>` : ""}
+            <div class="tsn-trade-side" style="border-left:3px solid ${meta.color};margin-top:6px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;">
+                <div class="tsn-trade-head" style="margin-bottom:0;">
+                  ${teamAbbr ? `<img src="https://assets.nhle.com/logos/nhl/svg/${escapeHtml(teamAbbr)}_light.svg" onerror="this.style.display='none'">` : ""}
+                  <span>${escapeHtml(teamAbbr || "NHL")}</span>
+                </div>
+                ${item.link ? `<a href="${escapeHtml(item.link)}" target="_blank" rel="noopener" style="font-size:10px;color:#29b6f6;text-decoration:none;">Telegram ↗</a>` : ""}
+              </div>
+              <div class="tx-desc">${formattedBody}</div>
+            </div>
           </div>
-          <div class="tx-desc">${formattedBody}</div>
-        </div>
-      </div>
-    `;
-  }).join("");
+        `;
+      }).join("")
+    : '<div class="empty">По выбранным фильтрам среди загруженных постов записей не найдено</div>';
+
+  if (tgTransfersNextBefore) {
+    html += `<div style="padding:10px 14px;"><button class="show-more" id="tg-tx-load-more" style="margin-top:0;">Загрузить более ранние события</button></div>`;
+  }
+
+  container.innerHTML = html;
+
+  const moreBtn = document.getElementById("tg-tx-load-more");
+  if (moreBtn) {
+    moreBtn.onclick = () => loadMoreTgTransfers();
+  }
 }
 
 function renderTransactionsList() {
@@ -6529,6 +6538,7 @@ async function loadTransactions(forceRefresh = false) {
       const res = await fetch(url);
       const data = await res.json();
       cachedTgTransfersList = Array.isArray(data?.items) ? data.items : [];
+      tgTransfersNextBefore = data?.nextBefore || null;
       renderTransactionsList();
       return;
     }
@@ -6548,6 +6558,44 @@ async function loadTransactions(forceRefresh = false) {
   }
 }
 
+  } catch (err) {
+    if (container) container.innerHTML = '<div class="empty">Не удалось загрузить трансферы</div>';
+  }
+}
+
+} catch (err) {
+    if (container) container.innerHTML = '<div class="empty">Не удалось загрузить трансферы</div>';
+  }
+}
+
+async function loadMoreTgTransfers() {
+  if (!tgTransfersNextBefore) return;
+  const btn = document.getElementById("tg-tx-load-more");
+  if (btn) {
+    btn.disabled = true;
+    btn.textContent = "Загрузка...";
+  }
+  try {
+    const res = await fetch(`${API_BASE}/api/tg-transfers?before=${encodeURIComponent(tgTransfersNextBefore)}`);
+    const data = await res.json();
+    const older = Array.isArray(data?.items) ? data.items : [];
+    const seen = new Set(cachedTgTransfersList.map(item => String(item.id)));
+    older.forEach(item => {
+      if (!seen.has(String(item.id))) {
+        seen.add(String(item.id));
+        cachedTgTransfersList.push(item);
+      }
+    });
+    cachedTgTransfersList.sort((a, b) => (Date.parse(b.date || "") || 0) - (Date.parse(a.date || "") || 0) || Number(b.id) - Number(a.id));
+    tgTransfersNextBefore = data?.nextBefore || null;
+    renderTransactionsList();
+  } catch (_) {
+    if (btn) {
+      btn.disabled = false;
+      btn.textContent = "Загрузить более ранние события";
+    }
+  }
+}
 function renderLeagueInjuriesList() {
   const container = document.getElementById("league-injuries-list");
   if (!container) return;
