@@ -1,4 +1,6 @@
 (function () {
+  const HT_CDN = { AHL: "ahl", OHL: "ohl", WHL: "whl", QMJHL: "qmjhl", ECHL: "echl", USHL: "ushl" };
+  let activeHtLeague = "AHL";
   let ahlSeasons = [];
   let ahlSelectedSeasonId = "";
   let ahlStandingsData = [];
@@ -22,6 +24,37 @@
   let ahlBoxData = null;
   let ahlBoxSortKey = {};
   let ahlBoxSortAsc = {};
+
+  function normLg(lg) {
+    const up = String(lg || activeHtLeague || "AHL").toUpperCase();
+    return up === "LHJMQ" ? "QMJHL" : (HT_CDN[up] ? up : "AHL");
+  }
+  function htApi(lg) {
+    return `${API_BASE}/api/ht/${encodeURIComponent(normLg(lg))}`;
+  }
+  function htCdn(lg) {
+    return HT_CDN[normLg(lg)] || "ahl";
+  }
+  function htLogo(teamId, lg) {
+    return teamId ? `https://assets.leaguestat.com/${htCdn(lg)}/logos/${escapeHtml(teamId)}.png` : "";
+  }
+  function htHeadshot(pid, lg) {
+    return pid ? `https://assets.leaguestat.com/${htCdn(lg)}/240x240/${escapeHtml(pid)}.jpg` : "";
+  }
+
+  function setLeague(lg) {
+    const next = normLg(lg);
+    if (next !== activeHtLeague) {
+      activeHtLeague = next;
+      ahlSeasons = [];
+      ahlSelectedSeasonId = "";
+      ahlStandingsData = [];
+      ahlCachedSkaters = [];
+      ahlCachedGoalies = [];
+      ahlSearchFilter = "";
+      ahlLeadersLimit = 25;
+    }
+  }
 
   function ahlStr(v, fb = "—") {
     return typeof val === "function" ? val(v, fb) : (v === undefined || v === null || v === "" ? fb : v);
@@ -47,12 +80,10 @@
       "1": "D", "2": "C", "3": "LW", "4": "RW", "5": "G",
       "6": "LW", "7": "C", "8": "RW", "9": "F", "10": "D",
       "D": "D", "C": "C", "LW": "LW", "RW": "RW", "G": "G",
-      "F": "F", "W": "W", "L": "LW", "R": "RW",
-      "LD": "D", "RD": "D",
+      "F": "F", "W": "W", "L": "LW", "R": "RW", "LD": "D", "RD": "D",
       "DEFENCE": "D", "DEFENSE": "D", "DEFENCEMAN": "D", "DEFENSEMAN": "D",
-      "CENTER": "C", "CENTRE": "C",
-      "LEFT WING": "LW", "RIGHT WING": "RW", "WINGER": "W", "FORWARD": "F",
-      "GOALIE": "G", "GOALTENDER": "G"
+      "CENTER": "C", "CENTRE": "C", "LEFT WING": "LW", "RIGHT WING": "RW",
+      "WINGER": "W", "FORWARD": "F", "GOALIE": "G", "GOALTENDER": "G"
     };
     if (map[s]) return map[s];
     if (/^\d+$/.test(s)) return "F";
@@ -74,7 +105,7 @@
   async function ensureSeasonsLoaded() {
     if (ahlSeasons.length) return ahlSeasons;
     try {
-      const res = await fetch(`${API_BASE}/api/ahl/seasons`);
+      const res = await fetch(`${htApi()}/seasons`);
       const data = await res.json();
       ahlSeasons = Array.isArray(data?.seasons) ? data.seasons : [];
       if (!ahlSelectedSeasonId && data?.currentSeasonId) {
@@ -93,7 +124,7 @@
     const regSeasons = list.filter((s) => !s.isPlayoff);
 
     if (!regSeasons.length) {
-      select.innerHTML = "<option value=''>Текущий сезон AHL</option>";
+      select.innerHTML = `<option value=''>Текущий сезон ${escapeHtml(activeHtLeague)}</option>`;
       return;
     }
 
@@ -115,46 +146,54 @@
   }
 
   function updateUiForLeague(league) {
-    const isAhl = league === "AHL";
+    const isHt = league !== "NHL";
+    if (isHt) setLeague(league);
+
     document.querySelectorAll("#league-switch .league-btn").forEach(btn => {
       btn.classList.toggle("active", btn.dataset.league === league);
     });
+    const jrSel = document.getElementById("junior-league-select");
+    if (jrSel) {
+      const isJunior = isHt && league !== "AHL";
+      jrSel.value = isJunior ? league : "";
+      jrSel.classList.toggle("active", isJunior);
+    }
 
     ["tab-draft", "tab-transactions", "tab-news"].forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.style.display = isAhl ? "none" : "";
+      if (el) el.style.display = isHt ? "none" : "";
     });
 
     ["std-mode-wc", "std-mode-adv"].forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.style.display = isAhl ? "none" : "";
+      if (el) el.style.display = isHt ? "none" : "";
     });
     const bracket = document.getElementById("bracket-container");
-    if (bracket && isAhl) bracket.innerHTML = "";
+    if (bracket && isHt) bracket.innerHTML = "";
 
-    ["leaders-def-btn", "leaders-rookies-btn", "leaders-favs-btn"].forEach(id => {
+    ["leaders-def-btn", "leaders-rookies-btn", "leaders-milestones-btn", "leaders-mp-btn", "leaders-favs-btn"].forEach(id => {
       const el = document.getElementById(id);
-      if (el) el.style.display = isAhl ? "none" : "";
+      if (el) el.style.display = isHt ? "none" : "";
     });
     ["hits", "blockedShots", "toiPerGame"].forEach(cat => {
       const btn = document.querySelector(`#skater-categories button[data-cat="${cat}"]`);
-      if (btn) btn.style.display = isAhl ? "none" : "";
+      if (btn) btn.style.display = isHt ? "none" : "";
     });
     const gsBtn = document.querySelector('#goalie-categories button[data-goalie-sort="gamesStarted"]');
-    if (gsBtn) gsBtn.style.display = isAhl ? "none" : "";
+    if (gsBtn) gsBtn.style.display = isHt ? "none" : "";
 
     const searchInput = document.getElementById("player-search-input");
     if (searchInput) {
-      searchInput.placeholder = isAhl
-        ? "🔍 Фильтр игроков AHL по имени или клубу..."
-        : "🔍 Поиск любого игрока NHL (например: Ovechkin, McDavid)...";
+      searchInput.placeholder = isHt
+        ? `🔍 Поиск / фильтр игроков ${league} по имени или клубу...`
+        : "🔍 Поиск игрока (NHL + WHL/OHL/QMJHL/AHL/USHL/ECHL)...";
       searchInput.value = "";
       ahlSearchFilter = "";
       const sr = document.getElementById("player-search-results");
       if (sr) sr.style.display = "none";
     }
 
-    if (isAhl) {
+    if (isHt) {
       if (["draft", "transactions", "news"].includes(lastMainTab)) {
         lastMainTab = "schedule";
       }
@@ -171,18 +210,19 @@
     const liveBanner = document.getElementById("live-status-banner");
     const date = fmtDate(currentDate);
 
-    if (!silent && gamesBox) gamesBox.innerHTML = '<div class="loading">Загрузка матчей AHL...</div>';
+    const lg = activeHtLeague;
+    if (!silent && gamesBox) gamesBox.innerHTML = `<div class="loading">Загрузка матчей ${escapeHtml(lg)}...</div>`;
     if (dateInput) dateInput.value = date;
 
     try {
-      const res = await fetch(`${API_BASE}/api/ahl/schedule?date=${encodeURIComponent(date)}`);
+      const res = await fetch(`${htApi(lg)}/schedule?date=${encodeURIComponent(date)}`);
       const data = await res.json();
       const list = Array.isArray(data?.games) ? data.games : [];
 
       if (!list.length) {
         if (liveBanner) liveBanner.style.display = "none";
         stopLivePolling();
-        if (gamesBox) gamesBox.innerHTML = '<div class="empty">В этот день матчей AHL нет</div>';
+        if (gamesBox) gamesBox.innerHTML = `<div class="empty">В этот день матчей ${escapeHtml(lg)} нет</div>`;
         return;
       }
 
@@ -324,11 +364,11 @@
   async function loadPlayoffBracket(seasonId) {
     const container = document.getElementById("bracket-container");
     if (!container) return;
-    container.innerHTML = `<div class="bracket-wrap"><div class="loading">Загрузка плей-офф Кубка Колдера...</div></div>`;
+    container.innerHTML = `<div class="bracket-wrap"><div class="loading">Загрузка сетки плей-офф ${escapeHtml(activeHtLeague)}...</div></div>`;
 
     try {
       const qs = seasonId ? `?season=${encodeURIComponent(seasonId)}` : "";
-      const res = await fetch(`${API_BASE}/api/ahl/brackets${qs}`);
+      const res = await fetch(`${htApi()}/brackets${qs}`);
       const data = await res.json();
       const rounds = Array.isArray(data?.rounds) ? data.rounds : [];
 
@@ -382,14 +422,14 @@
 
   async function loadStandings() {
     const body = document.getElementById("standings-body");
-    if (body) body.innerHTML = '<div class="loading">Загрузка таблицы AHL...</div>';
+    if (body) body.innerHTML = `<div class="loading">Загрузка таблицы ${escapeHtml(activeHtLeague)}...</div>`;
     await populateSeasonSelect();
 
     const targetSeason = ahlSelectedSeasonId || (document.getElementById("season-select")?.value || "");
 
     try {
       const qs = targetSeason ? `?season=${encodeURIComponent(targetSeason)}` : "";
-      const res = await fetch(`${API_BASE}/api/ahl/standings${qs}`);
+      const res = await fetch(`${htApi()}/standings${qs}`);
       const data = await res.json();
       ahlStandingsData = Array.isArray(data?.standings) ? data.standings : [];
       setStandingsMode(ahlStandingsMode);
@@ -450,13 +490,13 @@
       const posStr = p.position ? ` · ${formatAhlPos(p.position)}` : "";
 
       return `
-        <div class="player-row" data-ahl-player-id="${escapeHtml(p.id)}">
+        <div class="player-row" data-ht-player-id="${escapeHtml(p.id)}" data-ht-league="${escapeHtml(activeHtLeague)}">
           <div class="rank">${idx + 1}</div>
           <img class="headshot" src="${escapeHtml(p.headshot)}" alt="" onerror="this.src='https://assets.nhle.com/mugs/nhl/default-player.png'">
           <div class="info">
             <div class="pname">${escapeHtml(p.name)}</div>
             <div class="pteam">
-              ${p.teamId ? `<img class="team-logo" src="https://assets.leaguestat.com/ahl/logos/${escapeHtml(p.teamId)}.png" alt="" onerror="this.style.display='none'">` : ""}
+              ${p.teamId ? `<img class="team-logo" src="${htLogo(p.teamId)}" alt="" onerror="this.style.display='none'">` : ""}
               <span>${escapeHtml(p.teamAbbrev || "")}${escapeHtml(posStr)}</span>
             </div>
           </div>
@@ -504,7 +544,7 @@
     try {
       const qs = new URLSearchParams({ type: ahlLeadersType });
       if (ahlSelectedSeasonId) qs.set("season", ahlSelectedSeasonId);
-      const res = await fetch(`${API_BASE}/api/ahl/leaders?${qs}`);
+      const res = await fetch(`${htApi()}/leaders?${qs}`);
       const data = await res.json();
       const players = Array.isArray(data?.players) ? data.players : [];
       if (isGoalies) ahlCachedGoalies = players;
@@ -548,7 +588,7 @@
       if (awayFallback.id) qs.set("awayId", awayFallback.id);
       if (homeFallback.id) qs.set("homeId", homeFallback.id);
 
-      const res = await fetch(`${API_BASE}/api/ahl/preview/${encodeURIComponent(gameId)}?${qs}`);
+      const res = await fetch(`${htApi()}/preview/${encodeURIComponent(gameId)}?${qs}`);
       const data = await res.json();
 
       const away = data.awayTeam || awayFallback || {};
@@ -939,14 +979,15 @@
     });
   }
 
-  async function openGameDetail(gameId, awayFallback = {}, homeFallback = {}, silent = false) {
+  async function openGameDetail(gameId, awayFallback = {}, homeFallback = {}, silent = false, explicitLeague = "") {
+    const lg = normLg(explicitLeague || activeHtLeague);
     if (!silent) {
-      openDetail({ type: "ahl-game", fn: () => openGameDetail(gameId, awayFallback, homeFallback) });
+      openDetail({ type: "ahl-game", fn: () => openGameDetail(gameId, awayFallback, homeFallback, false, lg) });
     }
     const body = document.getElementById("detail-body");
 
     try {
-      const res = await fetch(`${API_BASE}/api/ahl/game/${encodeURIComponent(gameId)}`);
+      const res = await fetch(`${htApi(lg)}/game/${encodeURIComponent(gameId)}`);
       const g = await res.json();
       ahlBoxData = g;
 
@@ -958,8 +999,8 @@
       const homeId = String(home.id || homeFallback.id || "");
       const awayAbbr = away.code || awayFallback.abbrev || away.name || "AWAY";
       const homeAbbr = home.code || homeFallback.abbrev || home.name || "HOME";
-      const awayLogo = away.logo || awayFallback.logo || (awayId ? `https://assets.leaguestat.com/ahl/logos/${awayId}.png` : "");
-      const homeLogo = home.logo || homeFallback.logo || (homeId ? `https://assets.leaguestat.com/ahl/logos/${homeId}.png` : "");
+      const awayLogo = away.logo || awayFallback.logo || htLogo(awayId, lg);
+      const homeLogo = home.logo || homeFallback.logo || htLogo(homeId, lg);
 
       const awayScore = Number(meta.visiting_goal_count ?? meta.visitor_score ?? away.goals ?? 0);
       const homeScore = Number(meta.home_goal_count ?? meta.home_score ?? home.goals ?? 0);
@@ -995,7 +1036,7 @@
               return `
                 <div class="card" style="padding:10px 4px;text-align:center;display:flex;flex-direction:column;align-items:center;cursor:pointer;" data-ahl-player-id="${escapeHtml(pid)}">
                   <div style="font-size:11px;font-family:'Oswald',sans-serif;color:var(--silver-dim);margin-bottom:6px;text-transform:uppercase;">${badges[idx]} ${titles[idx]}</div>
-                  <img src="https://assets.leaguestat.com/ahl/240x240/${escapeHtml(pid)}.jpg" style="width:46px;height:46px;border-radius:50%;object-fit:cover;background:var(--surface-2);border:1px solid var(--border);" onerror="this.src='https://assets.nhle.com/mugs/nhl/default-player.png'">
+                  <img src="${htHeadshot(pid, lg)}" style="width:46px;height:46px;border-radius:50%;object-fit:cover;background:var(--surface-2);border:1px solid var(--border);" onerror="this.src='https://assets.nhle.com/mugs/nhl/default-player.png'">
                   <div style="font-family:'Oswald',sans-serif;font-weight:700;font-size:12px;margin-top:6px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;width:100%;">${escapeHtml(name)}</div>
                 </div>
               `;
@@ -1365,17 +1406,18 @@
       }).join("") + `</div>`;
   }
 
-  async function openTeamDetail(teamIdOrName, teamName = "", teamAbbrev = "", teamLogo = "", seasonId = "", seasonLabel = "") {
-    openDetail({ type: "ahl-team", fn: () => openTeamDetail(teamIdOrName, teamName, teamAbbrev, teamLogo, seasonId, seasonLabel) });
+  async function openTeamDetail(teamIdOrName, teamName = "", teamAbbrev = "", teamLogo = "", seasonId = "", seasonLabel = "", explicitLeague = "") {
+    const lg = normLg(explicitLeague || activeHtLeague);
+    openDetail({ type: "ahl-team", fn: () => openTeamDetail(teamIdOrName, teamName, teamAbbrev, teamLogo, seasonId, seasonLabel, lg) });
     const body = document.getElementById("detail-body");
 
     try {
       const qs = new URLSearchParams();
       if (seasonId) qs.set("season", seasonId);
-      else if (ahlSelectedSeasonId && !seasonLabel) qs.set("season", ahlSelectedSeasonId);
+      else if (ahlSelectedSeasonId && !seasonLabel && lg === activeHtLeague) qs.set("season", ahlSelectedSeasonId);
       if (seasonLabel) qs.set("seasonLabel", seasonLabel);
 
-      const res = await fetch(`${API_BASE}/api/ahl/team/${encodeURIComponent(teamIdOrName)}?${qs}`);
+      const res = await fetch(`${htApi(lg)}/team/${encodeURIComponent(teamIdOrName)}?${qs}`);
       const data = await res.json();
       if (data?.error) {
         if (body) body.innerHTML = `<div class="empty">${escapeHtml(data.error)}</div>`;
@@ -1387,7 +1429,7 @@
       ahlTeamSortAsc = false;
       const t = data.team || {};
       const seasonStr = /^\d{8}$/.test(seasonLabel) ? `Сезон ${seasonLabel.slice(0, 4)}-${seasonLabel.slice(6, 8)}` : "";
-      const sub = [t.abbrev || teamAbbrev, t.division, seasonStr].filter(Boolean).join(" · ");
+      const sub = [t.abbrev || teamAbbrev, lg, t.division, seasonStr].filter(Boolean).join(" · ");
 
       if (body) {
         body.innerHTML = `
@@ -1418,24 +1460,41 @@
       });
 
       renderTeamRoster();
+
+      const cont = document.getElementById("ahl-team-container");
+      if (cont) {
+        cont.addEventListener("click", (ev) => {
+          const row = ev.target.closest("tr[data-ahl-player-id]");
+          if (row && row.dataset.ahlPlayerId) {
+            ev.stopPropagation();
+            openPlayerDetail(row.dataset.ahlPlayerId, lg);
+          }
+        });
+      }
     } catch (_) {
-      if (body) body.innerHTML = '<div class="empty">Не удалось загрузить данные клуба AHL</div>';
+      if (body) body.innerHTML = `<div class="empty">Не удалось загрузить данные клуба ${escapeHtml(lg)}</div>`;
     }
   }
 
-  // 7. КАРТОЧКА ИГРОКА AHL
-  async function openPlayerDetail(playerId) {
-    openDetail({ type: "ahl-player", fn: () => openPlayerDetail(playerId) });
+  // 7. КАРТОЧКА ИГРОКА (AHL + WHL / OHL / QMJHL / ECHL / USHL)
+  async function openPlayerDetail(playerId, explicitLeague = "") {
+    const lg = normLg(explicitLeague || activeHtLeague);
+    openDetail({ type: "ahl-player", fn: () => openPlayerDetail(playerId, lg) });
     const body = document.getElementById("detail-body");
 
     try {
-      const res = await fetch(`${API_BASE}/api/ahl/player/${encodeURIComponent(playerId)}`);
+      const res = await fetch(`${htApi(lg)}/player/${encodeURIComponent(playerId)}`);
       const data = await res.json();
       const prof = data?.profile || {};
       const info = prof.info || prof || {};
-      const fullName = `${info.firstName || info.first_name || ""} ${info.lastName || info.last_name || ""}`.trim() || info.name || "Игрок AHL";
+      const fullName = `${info.firstName || info.first_name || ""} ${info.lastName || info.last_name || ""}`.trim() || info.name || `Игрок ${lg}`;
       const pos = formatAhlPos(info.position || "");
       const isGoalie = pos === "G";
+      const teamName = info.team_name || info.current_team || lg;
+
+      const favKey = `na:${lg}:${playerId}`;
+      const favActive = typeof isFavPlayer === "function" ? isFavPlayer(favKey) : false;
+      const photoUrl = htHeadshot(playerId, lg);
 
       const statsRoot = data?.seasonStats || {};
       const regSeasons = Array.isArray(statsRoot.regular) ? statsRoot.regular : (Array.isArray(statsRoot.career) ? statsRoot.career : []);
@@ -1443,17 +1502,23 @@
       const gbg = Array.isArray(data?.gameByGame?.games) ? data.gameByGame.games : (Array.isArray(data?.gameByGame) ? data.gameByGame : []);
 
       let html = `
-        <div class="detail-head">
-          <img class="headshot" src="https://assets.leaguestat.com/ahl/240x240/${escapeHtml(playerId)}.jpg" alt="" onerror="this.src='https://assets.nhle.com/mugs/nhl/default-player.png'">
-          <div>
-            <div class="title" style="text-align:left;">${escapeHtml(fullName)}</div>
-            <div class="subtitle" style="text-align:left;">${escapeHtml(info.team_name || info.current_team || "AHL")}${info.jerseyNumber ? ` · №${escapeHtml(info.jerseyNumber)}` : ""}${pos ? ` · ${escapeHtml(pos)}` : ""}</div>
+        <div class="detail-head" style="justify-content:space-between;">
+          <div style="display:flex;align-items:center;gap:14px;min-width:0;">
+            <img class="headshot" src="${photoUrl}" alt="" onerror="this.src='https://assets.nhle.com/mugs/nhl/default-player.png'">
+            <div style="min-width:0;">
+              <div class="title" style="text-align:left;">${escapeHtml(fullName)}</div>
+              <div class="subtitle" style="text-align:left;">
+                <span class="player-link-inline" data-ht-team-name="${escapeHtml(teamName)}" data-ht-league="${escapeHtml(lg)}">${escapeHtml(teamName)}</span>
+                · ${escapeHtml(lg)}${info.jerseyNumber ? ` · №${escapeHtml(info.jerseyNumber)}` : ""}${pos ? ` · ${escapeHtml(pos)}` : ""}
+              </div>
+            </div>
           </div>
+          <button class="fav-star-btn ${favActive ? "active" : ""}" data-fav-id="${escapeHtml(favKey)}" data-fav-name="${escapeHtml(fullName)}" data-fav-team="${escapeHtml(teamName)}" data-fav-pos="${escapeHtml(pos)}" data-fav-headshot="${escapeHtml(photoUrl)}" style="padding:8px 12px;font-size:16px;" type="button">${favActive ? "★" : "☆"}</button>
         </div>
 
         <div class="section-title">Личные данные</div>
         <div class="bio-grid">
-          <div><div class="label">Дата рождения</div><div class="value">${escapeHtml((window.Prospects?.formatBirthWithAge || window.formatBirthWithAge) ? (window.Prospects?.formatBirthWithAge || window.formatBirthWithAge)(info.birthdate || info.birth_date) : ahlStr(info.birthdate || info.birth_date))}</div></div>
+          <div><div class="label">Дата рождения</div><div class="value">${escapeHtml(window.Prospects ? window.Prospects.formatBirthWithAge(info.birthdate || info.birth_date) : (typeof formatBirthWithAge === "function" ? formatBirthWithAge(info.birthdate || info.birth_date) : ahlStr(info.birthdate || info.birth_date)))}</div></div>
           <div><div class="label">Место рождения</div><div class="value">${escapeHtml(ahlStr(info.birthplace || info.hometown))}</div></div>
           <div><div class="label">Рост / Вес</div><div class="value">${escapeHtml(ahlStr(info.height))} / ${escapeHtml(ahlStr(info.weight))}</div></div>
           <div><div class="label">Хват</div><div class="value">${escapeHtml(ahlStr(info.shoots || info.catches))}</div></div>
@@ -1463,7 +1528,7 @@
       if (gbg.length) {
         const last10 = gbg.slice(0, 10);
         let sG = 0, sA = 0, sP = 0, sPm = 0, sB = 0, sSa = 0, sSv = 0, sGa = 0;
-        html += `<div class="section-title">Последние матчи AHL</div><div class="table-scroll"><table class="stat-table"><thead><tr><th>Дата</th><th>Матч</th>${isGoalie ? "<th>Бр</th><th>ОБ</th><th>ПШ</th>" : "<th>Г</th><th>П</th><th>О</th><th>+/-</th><th>Б</th>"}</tr></thead><tbody>`;
+        html += `<div class="section-title">Последние матчи ${escapeHtml(lg)}</div><div class="table-scroll"><table class="stat-table"><thead><tr><th>Дата</th><th>Матч</th>${isGoalie ? "<th>Бр</th><th>ОБ</th><th>ПШ</th>" : "<th>Г</th><th>П</th><th>О</th><th>+/-</th><th>Б</th>"}</tr></thead><tbody>`;
         last10.forEach(m => {
           const dStr = m.date_played ? new Date(m.date_played).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
           if (isGoalie) {
@@ -1477,7 +1542,7 @@
             sPm += Number(m.plus_minus || 0);
             sB += Number(m.shots || 0);
           }
-          html += `<tr class="clickable-row" data-ahl-game-id="${escapeHtml(m.game_id || "")}">
+          html += `<tr class="clickable-row" data-ht-game-id="${escapeHtml(m.game_id || "")}" data-ht-league="${escapeHtml(lg)}">
             <td class="num">${escapeHtml(dStr)}</td>
             <td>${escapeHtml(m.opponent_team_code || m.opponent || "—")}</td>
             ${isGoalie
@@ -1500,7 +1565,7 @@
                 <td>${escapeHtml(s.season_name || s.season || "—")}</td>
                 <td style="text-align:left;">
                   ${s.team_id
-                    ? `<span class="tx-player-link" data-ahl-team-id="${escapeHtml(s.team_id)}" data-ahl-team-name="${escapeHtml(s.team_name || "")}" data-ahl-season-id="${escapeHtml(s.season_id || "")}">${escapeHtml(s.team_name || s.shortname || "—")}</span>`
+                    ? `<span class="tx-player-link" data-ht-team-id="${escapeHtml(s.team_id)}" data-ht-team-name="${escapeHtml(s.team_name || "")}" data-ht-season-id="${escapeHtml(s.season_id || "")}" data-ht-league="${escapeHtml(lg)}">${escapeHtml(s.team_name || s.shortname || "—")}</span>`
                     : escapeHtml(s.team_name || s.shortname || "—")}
                 </td>
                 <td class="num">${ahlStr(s.games_played, 0)}</td>
@@ -1512,7 +1577,7 @@
         };
 
         html += `
-          <div class="section-title">Статистика карьеры в AHL</div>
+          <div class="section-title">Статистика карьеры (${escapeHtml(lg)})</div>
           <div class="table-scroll"><table class="stat-table">
             <thead><tr><th>Сезон</th><th>Клуб</th><th>И</th>${isGoalie ? "<th>В</th><th>П</th><th>%ОБ</th><th>ГКИ</th>" : "<th>Г</th><th>П</th><th>О</th><th>+/-</th><th>Штр</th>"}</tr></thead>
             <tbody>
@@ -1525,15 +1590,20 @@
 
       if (body) body.innerHTML = html;
     } catch (_) {
-      if (body) body.innerHTML = '<div class="empty">Не удалось загрузить профиль игрока AHL</div>';
+      if (body) body.innerHTML = `<div class="empty">Не удалось загрузить профиль игрока ${escapeHtml(lg)}</div>`;
     }
   }
 
-  // Делегирование кликов для элементов AHL
   document.addEventListener("click", (e) => {
+    const htPlayer = e.target.closest("[data-ht-player-id]");
+    if (htPlayer && htPlayer.dataset.htPlayerId) {
+      openPlayerDetail(htPlayer.dataset.htPlayerId, htPlayer.dataset.htLeague || activeHtLeague);
+      return;
+    }
+
     const ahlPlayer = e.target.closest("[data-ahl-player-id]");
     if (ahlPlayer && ahlPlayer.dataset.ahlPlayerId) {
-      openPlayerDetail(ahlPlayer.dataset.ahlPlayerId);
+      openPlayerDetail(ahlPlayer.dataset.ahlPlayerId, activeHtLeague);
       return;
     }
 
@@ -1548,30 +1618,41 @@
       return;
     }
 
-    const ahlGame = e.target.closest("[data-ahl-game-id]");
-    if (ahlGame && ahlGame.dataset.ahlGameId) {
-      openGameDetail(
-        ahlGame.dataset.ahlGameId,
-        { abbrev: ahlGame.dataset.ahlAway || "", logo: ahlGame.dataset.ahlAwayLogo || "" },
-        { abbrev: ahlGame.dataset.ahlHome || "", logo: ahlGame.dataset.ahlHomeLogo || "" }
-      );
-      return;
+    const htGame = e.target.closest("[data-ht-game-id], [data-ahl-game-id]");
+    if (htGame) {
+      const gId = htGame.dataset.htGameId || htGame.dataset.ahlGameId;
+      if (gId) {
+        openGameDetail(
+          gId,
+          { abbrev: htGame.dataset.ahlAway || "", logo: htGame.dataset.ahlAwayLogo || "" },
+          { abbrev: htGame.dataset.ahlHome || "", logo: htGame.dataset.ahlHomeLogo || "" },
+          false,
+          htGame.dataset.htLeague || activeHtLeague
+        );
+        return;
+      }
     }
 
-    const ahlTeam = e.target.closest("[data-ahl-team-id], [data-ahl-team-name]");
-    if (ahlTeam) {
-      openTeamDetail(
-        ahlTeam.dataset.ahlTeamId || ahlTeam.dataset.ahlTeamName,
-        ahlTeam.dataset.ahlTeamName || "",
-        ahlTeam.dataset.ahlTeamAbbr || "",
-        ahlTeam.dataset.ahlTeamLogo || "",
-        ahlTeam.dataset.ahlSeasonId || "",
-        ahlTeam.dataset.ahlSeasonLabel || ""
-      );
+    const htTeam = e.target.closest("[data-ht-team-id], [data-ht-team-name], [data-ahl-team-id], [data-ahl-team-name]");
+    if (htTeam) {
+      const tKey = htTeam.dataset.htTeamId || htTeam.dataset.htTeamName || htTeam.dataset.ahlTeamId || htTeam.dataset.ahlTeamName;
+      if (tKey) {
+        openTeamDetail(
+          tKey,
+          htTeam.dataset.htTeamName || htTeam.dataset.ahlTeamName || "",
+          htTeam.dataset.ahlTeamAbbr || "",
+          htTeam.dataset.ahlTeamLogo || "",
+          htTeam.dataset.htSeasonId || htTeam.dataset.ahlSeasonId || "",
+          htTeam.dataset.ahlSeasonLabel || "",
+          htTeam.dataset.htLeague || activeHtLeague
+        );
+      }
     }
   });
 
   window.AHL = {
+    setLeague,
+    getLeague: () => activeHtLeague,
     updateUiForLeague,
     loadSchedule,
     loadStandings,
