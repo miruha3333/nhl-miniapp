@@ -293,8 +293,11 @@
               : "";
             const pos = formatNaPos(p.position);
             const posHtml = pos ? ` <span style="color:var(--silver-dim);font-size:10px;font-weight:400;">${esc(pos)}</span>` : "";
+            const rowAttr = p.id
+              ? `data-ht-player-id="${esc(p.id)}" data-ht-league="${esc(naTeamData.league)}"`
+              : `data-find-player="${esc(p.name)}" data-team="${esc(naTeamData.team?.name || "")}" data-pos="${esc(pos)}"`;
             return `
-              <tr class="clickable-row" data-find-player="${esc(p.name)}" data-team="${esc(naTeamData.team?.name || "")}" data-pos="${esc(pos)}">
+              <tr class="clickable-row" ${rowAttr}>
                 <td>${numHtml}${esc(p.name)}${posHtml}</td>
                 <td class="num">${p.gamesPlayed}</td>
                 <td class="num">${p.goals}</td>
@@ -317,8 +320,11 @@
           <tbody>
             ${goalies.map(g => {
               const numHtml = g.sweaterNumber != null ? `<span style="color:var(--silver-dim);font-family:'Roboto Mono',monospace;font-size:10px;display:inline-block;min-width:24px;">#${esc(g.sweaterNumber)}</span>` : "";
+              const gAttr = g.id
+                ? `data-ht-player-id="${esc(g.id)}" data-ht-league="${esc(naTeamData.league)}"`
+                : `data-find-player="${esc(g.name)}" data-team="${esc(naTeamData.team?.name || "")}" data-pos="G"`;
               return `
-                <tr class="clickable-row" data-find-player="${esc(g.name)}" data-team="${esc(naTeamData.team?.name || "")}" data-pos="G">
+                <tr class="clickable-row" ${gAttr}>
                   <td>${numHtml}${esc(g.name)} <span style="color:var(--silver-dim);font-size:10px;font-weight:400;">G</span></td>
                   <td class="num">${g.gamesPlayed}</td>
                   <td class="num">${g.wins}</td>
