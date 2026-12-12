@@ -449,7 +449,6 @@
     if (!body) return;
 
     const isGoalies = ahlLeadersType === "goalies";
-    const isGoalies = ahlLeadersType === "goalies";
     const source = isGoalies ? ahlCachedGoalies : ahlCachedSkaters;
     if (!source.length) {
       body.innerHTML = `<div class="empty">Нет данных лидеров ${escapeHtml(activeHtLeague)}</div>`;
