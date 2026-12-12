@@ -4290,6 +4290,76 @@ async function openPlayerDetail(playerId) {
       <div class="section-title">Полная статистика карьеры (все лиги)</div>
     `;
 
+    const buildCareerTotalsHtml = (rows, pos, nhlTotals) => {
+      if (!rows.length) return "";
+      const hasOtherLeagues = rows.some(r => String(r.leagueAbbrev || r.leagueName || "").toUpperCase() !== "NHL");
+      const hasNhlTotals = nhlTotals && Number(nhlTotals.gamesPlayed) > 0;
+      let out = "";
+
+      const renderSkaterRow = (label, gp, g, a, pts, pm, pim, bg) => `
+        <tr style="background:${bg};font-weight:700;">
+          <td colspan="3" style="color:#fff;">${escapeHtml(label)}</td>
+          <td class="num" style="color:#fff;">${gp}</td>
+          <td class="num" style="color:#2ecc71;">${g}</td>
+          <td class="num" style="color:#3a86ff;">${a}</td>
+          <td class="num" style="color:#fff;">${pts}</td>
+          <td class="num" style="color:${pm >= 0 ? "#2ecc71" : "#ff4d4d"};">${pm > 0 ? `+${pm}` : pm}</td>
+          <td class="num" style="color:var(--silver-dim);">${pim}</td>
+        </tr>
+      `;
+
+      const renderGoalieRow = (label, gp, w, l, svStr, gaaStr, bg) => `
+        <tr style="background:${bg};font-weight:700;">
+          <td colspan="3" style="color:#fff;">${escapeHtml(label)}</td>
+          <td class="num" style="color:#fff;">${gp}</td>
+          <td class="num" style="color:#2ecc71;">${w}</td>
+          <td class="num" style="color:#ff4d4d;">${l}</td>
+          <td class="num" style="color:#fff;">${escapeHtml(svStr)}</td>
+          <td class="num" style="color:#fff;">${escapeHtml(gaaStr)}</td>
+        </tr>
+      `;
+
+      if (pos === "G") {
+        if (hasOtherLeagues || !hasNhlTotals) {
+          const gp = rows.reduce((s, r) => s + (Number(r.gamesPlayed) || 0), 0);
+          const w = rows.reduce((s, r) => s + (Number(r.wins) || 0), 0);
+          const l = rows.reduce((s, r) => s + (Number(r.losses) || 0), 0);
+          out += renderGoalieRow(hasOtherLeagues ? "Итого (все лиги)" : "Итого", gp, w, l, "—", "—", "var(--surface-2)");
+        }
+        if (hasNhlTotals) {
+          const sv = nhlTotals.savePctg != null ? Number(nhlTotals.savePctg).toFixed(3) : "—";
+          const gaa = nhlTotals.goalsAgainstAverage != null ? Number(nhlTotals.goalsAgainstAverage).toFixed(2) : "—";
+          out += renderGoalieRow("Итого (НХЛ)", nhlTotals.gamesPlayed ?? 0, nhlTotals.wins ?? 0, nhlTotals.losses ?? 0, sv, gaa, "rgba(31, 95, 206, 0.18)");
+        }
+      } else {
+        if (hasOtherLeagues || !hasNhlTotals) {
+          const gp = rows.reduce((s, r) => s + (Number(r.gamesPlayed) || 0), 0);
+          const g = rows.reduce((s, r) => s + (Number(r.goals) || 0), 0);
+          const a = rows.reduce((s, r) => s + (Number(r.assists) || 0), 0);
+          const pts = rows.reduce((s, r) => s + (r.points != null ? Number(r.points) : ((Number(r.goals) || 0) + (Number(r.assists) || 0))), 0);
+          const pm = rows.reduce((s, r) => s + (Number(r.plusMinus) || 0), 0);
+          const pim = rows.reduce((s, r) => s + (Number(r.pim ?? r.penaltyMinutes) || 0), 0);
+          out += renderSkaterRow(hasOtherLeagues ? "Итого (все лиги)" : "Итого", gp, g, a, pts, pm, pim, "var(--surface-2)");
+        }
+        if (hasNhlTotals) {
+          const g = Number(nhlTotals.goals) || 0;
+          const a = Number(nhlTotals.assists) || 0;
+          const pts = nhlTotals.points != null ? Number(nhlTotals.points) : (g + a);
+          out += renderSkaterRow(
+            "Итого (НХЛ)",
+            nhlTotals.gamesPlayed ?? 0,
+            g,
+            a,
+            pts,
+            Number(nhlTotals.plusMinus) || 0,
+            Number(nhlTotals.pim ?? nhlTotals.penaltyMinutes) || 0,
+            "rgba(31, 95, 206, 0.18)"
+          );
+        }
+      }
+      return out;
+    };
+
     const history = Array.isArray(player.seasonTotals) ? player.seasonTotals : [];
     if (!history.length) {
       html += '<div class="empty">История выступлений отсутствует</div>';
@@ -4313,11 +4383,13 @@ async function openPlayerDetail(playerId) {
       if (regular.length) {
         html += `<tr class="playoff-header-row"><td colspan="${columns}">Регулярные чемпионаты</td></tr>`;
         regular.forEach(item => { html += renderCareerRow(item, position); });
+        html += buildCareerTotalsHtml(regular, position, player.careerTotals?.regularSeason);
       }
 
       if (playoffs.length) {
         html += `<tr class="playoff-header-row playoff-border"><td colspan="${columns}">Плей-офф</td></tr>`;
         playoffs.forEach(item => { html += renderCareerRow(item, position); });
+        html += buildCareerTotalsHtml(playoffs, position, player.careerTotals?.playoffs);
       }
 
       html += `</tbody></table></div>`;
