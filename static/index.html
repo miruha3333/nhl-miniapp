@@ -4384,13 +4384,57 @@ async function openPlayerDetail(playerId) {
 
     const buildCareerTotalsHtml = (rows, pos, nhlTotals) => {
       if (!rows.length) return "";
-      const hasOtherLeagues = rows.some(r => String(r.leagueAbbrev || r.leagueName || "").toUpperCase() !== "NHL");
+      const nhlRows = rows.filter(r => String(r.leagueAbbrev || r.leagueName || "").toUpperCase() === "NHL");
       const hasNhlTotals = nhlTotals && Number(nhlTotals.gamesPlayed) > 0;
-      let out = "";
+      if (!hasNhlTotals && !nhlRows.length) return "";
 
-      const renderSkaterRow = (label, gp, g, a, pts, pm, pim, bg) => `
-        <tr style="background:${bg};font-weight:700;">
-          <td colspan="3" style="color:#fff;">${escapeHtml(label)}</td>
+      if (pos === "G") {
+        let gp = 0, w = 0, l = 0, sv = "—", gaa = "—";
+        if (hasNhlTotals) {
+          gp = nhlTotals.gamesPlayed ?? 0;
+          w = nhlTotals.wins ?? 0;
+          l = nhlTotals.losses ?? 0;
+          sv = nhlTotals.savePctg != null ? Number(nhlTotals.savePctg).toFixed(3) : "—";
+          gaa = nhlTotals.goalsAgainstAverage != null ? Number(nhlTotals.goalsAgainstAverage).toFixed(2) : "—";
+        } else {
+          gp = nhlRows.reduce((s, r) => s + (Number(r.gamesPlayed) || 0), 0);
+          w = nhlRows.reduce((s, r) => s + (Number(r.wins) || 0), 0);
+          l = nhlRows.reduce((s, r) => s + (Number(r.losses) || 0), 0);
+        }
+        if (!gp) return "";
+        return `
+          <tr style="background:rgba(31, 95, 206, 0.18);font-weight:700;">
+            <td colspan="3" style="color:#fff;">Итого (НХЛ)</td>
+            <td class="num" style="color:#fff;">${gp}</td>
+            <td class="num" style="color:#2ecc71;">${w}</td>
+            <td class="num" style="color:#ff4d4d;">${l}</td>
+            <td class="num" style="color:#fff;">${escapeHtml(sv)}</td>
+            <td class="num" style="color:#fff;">${escapeHtml(gaa)}</td>
+          </tr>
+        `;
+      }
+
+      let gp = 0, g = 0, a = 0, pts = 0, pm = 0, pim = 0;
+      if (hasNhlTotals) {
+        gp = nhlTotals.gamesPlayed ?? 0;
+        g = Number(nhlTotals.goals) || 0;
+        a = Number(nhlTotals.assists) || 0;
+        pts = nhlTotals.points != null ? Number(nhlTotals.points) : (g + a);
+        pm = Number(nhlTotals.plusMinus) || 0;
+        pim = Number(nhlTotals.pim ?? nhlTotals.penaltyMinutes) || 0;
+      } else {
+        gp = nhlRows.reduce((s, r) => s + (Number(r.gamesPlayed) || 0), 0);
+        g = nhlRows.reduce((s, r) => s + (Number(r.goals) || 0), 0);
+        a = nhlRows.reduce((s, r) => s + (Number(r.assists) || 0), 0);
+        pts = nhlRows.reduce((s, r) => s + (r.points != null ? Number(r.points) : ((Number(r.goals) || 0) + (Number(r.assists) || 0))), 0);
+        pm = nhlRows.reduce((s, r) => s + (Number(r.plusMinus) || 0), 0);
+        pim = nhlRows.reduce((s, r) => s + (Number(r.pim ?? r.penaltyMinutes) || 0), 0);
+      }
+      if (!gp) return "";
+
+      return `
+        <tr style="background:rgba(31, 95, 206, 0.18);font-weight:700;">
+          <td colspan="3" style="color:#fff;">Итого (НХЛ)</td>
           <td class="num" style="color:#fff;">${gp}</td>
           <td class="num" style="color:#2ecc71;">${g}</td>
           <td class="num" style="color:#3a86ff;">${a}</td>
@@ -4399,57 +4443,6 @@ async function openPlayerDetail(playerId) {
           <td class="num" style="color:var(--silver-dim);">${pim}</td>
         </tr>
       `;
-
-      const renderGoalieRow = (label, gp, w, l, svStr, gaaStr, bg) => `
-        <tr style="background:${bg};font-weight:700;">
-          <td colspan="3" style="color:#fff;">${escapeHtml(label)}</td>
-          <td class="num" style="color:#fff;">${gp}</td>
-          <td class="num" style="color:#2ecc71;">${w}</td>
-          <td class="num" style="color:#ff4d4d;">${l}</td>
-          <td class="num" style="color:#fff;">${escapeHtml(svStr)}</td>
-          <td class="num" style="color:#fff;">${escapeHtml(gaaStr)}</td>
-        </tr>
-      `;
-
-      if (pos === "G") {
-        if (hasOtherLeagues || !hasNhlTotals) {
-          const gp = rows.reduce((s, r) => s + (Number(r.gamesPlayed) || 0), 0);
-          const w = rows.reduce((s, r) => s + (Number(r.wins) || 0), 0);
-          const l = rows.reduce((s, r) => s + (Number(r.losses) || 0), 0);
-          out += renderGoalieRow(hasOtherLeagues ? "Итого (все лиги)" : "Итого", gp, w, l, "—", "—", "var(--surface-2)");
-        }
-        if (hasNhlTotals) {
-          const sv = nhlTotals.savePctg != null ? Number(nhlTotals.savePctg).toFixed(3) : "—";
-          const gaa = nhlTotals.goalsAgainstAverage != null ? Number(nhlTotals.goalsAgainstAverage).toFixed(2) : "—";
-          out += renderGoalieRow("Итого (НХЛ)", nhlTotals.gamesPlayed ?? 0, nhlTotals.wins ?? 0, nhlTotals.losses ?? 0, sv, gaa, "rgba(31, 95, 206, 0.18)");
-        }
-      } else {
-        if (hasOtherLeagues || !hasNhlTotals) {
-          const gp = rows.reduce((s, r) => s + (Number(r.gamesPlayed) || 0), 0);
-          const g = rows.reduce((s, r) => s + (Number(r.goals) || 0), 0);
-          const a = rows.reduce((s, r) => s + (Number(r.assists) || 0), 0);
-          const pts = rows.reduce((s, r) => s + (r.points != null ? Number(r.points) : ((Number(r.goals) || 0) + (Number(r.assists) || 0))), 0);
-          const pm = rows.reduce((s, r) => s + (Number(r.plusMinus) || 0), 0);
-          const pim = rows.reduce((s, r) => s + (Number(r.pim ?? r.penaltyMinutes) || 0), 0);
-          out += renderSkaterRow(hasOtherLeagues ? "Итого (все лиги)" : "Итого", gp, g, a, pts, pm, pim, "var(--surface-2)");
-        }
-        if (hasNhlTotals) {
-          const g = Number(nhlTotals.goals) || 0;
-          const a = Number(nhlTotals.assists) || 0;
-          const pts = nhlTotals.points != null ? Number(nhlTotals.points) : (g + a);
-          out += renderSkaterRow(
-            "Итого (НХЛ)",
-            nhlTotals.gamesPlayed ?? 0,
-            g,
-            a,
-            pts,
-            Number(nhlTotals.plusMinus) || 0,
-            Number(nhlTotals.pim ?? nhlTotals.penaltyMinutes) || 0,
-            "rgba(31, 95, 206, 0.18)"
-          );
-        }
-      }
-      return out;
     };
 
     const history = Array.isArray(player.seasonTotals) ? player.seasonTotals : [];
