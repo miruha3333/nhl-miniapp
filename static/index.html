@@ -6558,16 +6558,6 @@ async function loadTransactions(forceRefresh = false) {
   }
 }
 
-  } catch (err) {
-    if (container) container.innerHTML = '<div class="empty">Не удалось загрузить трансферы</div>';
-  }
-}
-
-} catch (err) {
-    if (container) container.innerHTML = '<div class="empty">Не удалось загрузить трансферы</div>';
-  }
-}
-
 async function loadMoreTgTransfers() {
   if (!tgTransfersNextBefore) return;
   const btn = document.getElementById("tg-tx-load-more");
