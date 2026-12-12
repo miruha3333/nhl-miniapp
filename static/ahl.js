@@ -275,7 +275,7 @@
         stopLivePolling();
       }
     } catch (_) {
-      if (!silent && gamesBox) gamesBox.innerHTML = '<div class="empty">Не удалось загрузить матчи AHL</div>';
+      if (!silent && gamesBox) gamesBox.innerHTML = `<div class="empty">Не удалось загрузить матчи ${escapeHtml(lg)}</div>`;
     }
   }
 
@@ -332,7 +332,7 @@
     const body = document.getElementById("standings-body");
     if (!body) return;
     if (!ahlStandingsData.length) {
-      body.innerHTML = '<div class="empty">Нет данных таблицы AHL</div>';
+      body.innerHTML = `<div class="empty">Нет данных таблицы ${escapeHtml(activeHtLeague)}</div>`;
       return;
     }
 
@@ -375,7 +375,7 @@
       if (!rounds.length) {
         container.innerHTML = `
           <div class="bracket-wrap">
-            <div class="section-title">Плей-офф Кубка Колдера</div>
+            <div class="section-title">Плей-офф ${escapeHtml(activeHtLeague)}</div>
             <div class="empty">Сетка плей-офф за выбранный сезон ещё не сформирована</div>
           </div>
         `;
@@ -431,11 +431,15 @@
       const qs = targetSeason ? `?season=${encodeURIComponent(targetSeason)}` : "";
       const res = await fetch(`${htApi()}/standings${qs}`);
       const data = await res.json();
+      if (data?.error) {
+        if (body) body.innerHTML = `<div class="empty">${escapeHtml(data.error)}</div>`;
+        return;
+      }
       ahlStandingsData = Array.isArray(data?.standings) ? data.standings : [];
       setStandingsMode(ahlStandingsMode);
       loadPlayoffBracket(targetSeason);
     } catch (_) {
-      if (body) body.innerHTML = '<div class="empty">Не удалось загрузить таблицу AHL</div>';
+      if (body) body.innerHTML = `<div class="empty">Не удалось загрузить таблицу ${escapeHtml(activeHtLeague)}</div>`;
     }
   }
 
@@ -445,9 +449,10 @@
     if (!body) return;
 
     const isGoalies = ahlLeadersType === "goalies";
+    const isGoalies = ahlLeadersType === "goalies";
     const source = isGoalies ? ahlCachedGoalies : ahlCachedSkaters;
     if (!source.length) {
-      body.innerHTML = '<div class="empty">Нет данных лидеров AHL</div>';
+      body.innerHTML = `<div class="empty">Нет данных лидеров ${escapeHtml(activeHtLeague)}</div>`;
       return;
     }
 
@@ -545,6 +550,18 @@
       const qs = new URLSearchParams({ type: ahlLeadersType });
       if (ahlSelectedSeasonId) qs.set("season", ahlSelectedSeasonId);
       const res = await fetch(`${htApi()}/leaders?${qs}`);
+      const data = await res.json();
+      if (data?.error) {
+        if (body) body.innerHTML = `<div class="empty">${escapeHtml(data.error)}</div>`;
+        return;
+      }
+      const players = Array.isArray(data?.players) ? data.players : [];
+      if (isGoalies) ahlCachedGoalies = players;
+      else ahlCachedSkaters = players;
+      renderLeadersList();
+    } catch (_) {
+      if (body) body.innerHTML = `<div class="empty">Не удалось загрузить лидеров ${escapeHtml(activeHtLeague)}</div>`;
+    }
       const data = await res.json();
       const players = Array.isArray(data?.players) ? data.players : [];
       if (isGoalies) ahlCachedGoalies = players;
