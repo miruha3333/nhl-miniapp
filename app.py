@@ -87,10 +87,12 @@ async def lifespan(_: FastAPI):
     )
     if BOT_TOKEN:
         try:
+            wh_base = (os.environ.get("RENDER_EXTERNAL_URL") or os.environ.get("BOT_WEBHOOK_URL") or WEBAPP_URL).rstrip("/")
             wh_payload: dict[str, Any] = {
-                "url": f"{WEBAPP_URL}/webhook",
+                "url": f"{wh_base}/webhook",
                 "allowed_updates": ["message", "channel_post", "callback_query", "pre_checkout_query"],
             }
+            print(f"[AUTO WEBHOOK TARGET] {wh_base}/webhook")
             if WEBHOOK_SECRET:
                 wh_payload["secret_token"] = WEBHOOK_SECRET
             wh_resp = await _http_client.post(f"{TELEGRAM_API}/setWebhook", json=wh_payload)
