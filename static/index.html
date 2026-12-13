@@ -2993,22 +2993,13 @@ function renderGame(game) {
     status = "Финал";
   }
 
-  let awayLossTag = "";
-  let homeLossTag = "";
-  if (isFinished && (lastPeriod === "OT" || lastPeriod === "SO") && away.score != null && home.score != null && Number(away.score) !== Number(home.score)) {
-    const tagText = lastPeriod === "SO" ? "ПБ" : "ПО";
-    const tagHtml = `<span style="font-size:10px;font-weight:700;padding:1px 4px;border-radius:4px;background:rgba(243,156,18,0.18);color:#f39c12;border:1px solid rgba(243,156,18,0.45);vertical-align:middle;">${tagText}</span>`;
-    if (Number(away.score) < Number(home.score)) awayLossTag = tagHtml;
-    else homeLossTag = tagHtml;
-  }
-
   return `
     <div class="card ${isPinned ? "pinned" : ""}">
       <div class="game-row">
         <div class="team" data-team="${escapeHtml(awayAbbrev)}" data-name="${escapeHtml(away.name || awayAbbrev)}" data-logo="${escapeHtml(away.logo || "")}">
           <img class="team-logo" src="https://assets.nhle.com/logos/nhl/svg/${escapeHtml(awayAbbrev)}_light.svg" alt="" onerror="this.src='https://assets.nhle.com/logos/nhl/svg/${escapeHtml(awayAbbrev)}_dark.svg';">
           <div>
-            <div class="abbr">${escapeHtml(awayAbbrev)} ${awayLossTag}</div>
+            <div class="abbr">${escapeHtml(awayAbbrev)}</div>
             ${renderTeamRecord(away)}
           </div>
         </div>
@@ -3020,7 +3011,7 @@ function renderGame(game) {
 
         <div class="team right" data-team="${escapeHtml(homeAbbrev)}" data-name="${escapeHtml(home.name || homeAbbrev)}" data-logo="${escapeHtml(home.logo || "")}">
           <div>
-            <div class="abbr">${homeLossTag} ${escapeHtml(homeAbbrev)}</div>
+            <div class="abbr">${escapeHtml(homeAbbrev)}</div>
             ${renderTeamRecord(home)}
           </div>
           <img class="team-logo" src="https://assets.nhle.com/logos/nhl/svg/${escapeHtml(homeAbbrev)}_light.svg" alt="" onerror="this.src='https://assets.nhle.com/logos/nhl/svg/${escapeHtml(homeAbbrev)}_dark.svg';">
