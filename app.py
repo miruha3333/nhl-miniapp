@@ -85,6 +85,18 @@ async def lifespan(_: FastAPI):
         follow_redirects=True,
         limits=httpx.Limits(max_connections=40, max_keepalive_connections=15),
     )
+    if BOT_TOKEN:
+        try:
+            wh_payload: dict[str, Any] = {
+                "url": f"{WEBAPP_URL}/webhook",
+                "allowed_updates": ["message", "channel_post", "callback_query", "pre_checkout_query"],
+            }
+            if WEBHOOK_SECRET:
+                wh_payload["secret_token"] = WEBHOOK_SECRET
+            wh_resp = await _http_client.post(f"{TELEGRAM_API}/setWebhook", json=wh_payload)
+            print(f"[AUTO WEBHOOK] {wh_resp.status_code} {wh_resp.text}")
+        except Exception as e:
+            print(f"[AUTO WEBHOOK ERROR] {e}")
     try:
         yield
     finally:
