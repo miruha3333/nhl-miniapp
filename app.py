@@ -1464,32 +1464,179 @@ async def telegram_webhook(request: Request):
         save_news_to_disk(_news_store)
         return {"ok": True}
 
+    author_username = os.environ.get("AUTHOR_USERNAME", "mihaking").lstrip("@")
+    cryptobot_url = os.environ.get("CRYPTOBOT_URL", "https://t.me/send?start=IV89RhB0HbcH")
+    ton_address = os.environ.get("TON_ADDRESS", "").strip()
+
+    donate_text = (
+        "☕ <b>Поддержать проект NHL Live</b>\n\n"
+        "Приложение полностью бесплатное и без рекламы. Если оно вам полезно, вы можете поддержать оплату серверов:\n\n"
+        "⭐ <b>Telegram Stars</b> — оплата в 2 касания прямо в Telegram\n"
+        "💎 <b>CryptoBot</b> — перевод в USDT / TON без верификаций (от $1)\n"
+        + (f"🪙 <b>Прямой перевод TON:</b> <code>{ton_address}</code> <i>(нажмите, чтобы скопировать)</i>\n" if ton_address else "")
+        + "\n💬 <i>Если ни один из этих способов не подходит (хотите скинуть на карту или иначе) — просто напишите в личку, подберём удобный вариант!</i>"
+    )
+    donate_rows = [
+        [
+            {"text": "⭐ Telegram Stars", "callback_data": "donate_stars"},
+            {"text": "💎 CryptoBot", "url": cryptobot_url},
+        ],
+    ]
+    if ton_address:
+        donate_rows.append([{"text": "🪙 Открыть в Tonkeeper", "url": f"https://app.tonkeeper.com/transfer/{ton_address}"}])
+    donate_rows.append([{"text": "💬 Написать в личку", "url": f"https://t.me/{author_username}"}])
+    donate_keyboard = {"inline_keyboard": donate_rows}
+
+    # 1. Подтверждение платежа Telegram Stars перед списанием
+    pre_checkout = update.get("pre_checkout_query")
+    if pre_checkout and BOT_TOKEN:
+        client = get_client()
+        close_after = _http_client is None
+        try:
+            await client.post(
+                f"{TELEGRAM_API}/answerPreCheckoutQuery",
+                json={"pre_checkout_query_id": pre_checkout["id"], "ok": True},
+            )
+        except Exception as e:
+            print(f"[TG PRE_CHECKOUT ERROR] {e}")
+        finally:
+            if close_after:
+                await client.aclose()
+        return {"ok": True}
+
+    # 2. Обработка нажатий на кнопки «Поддержать проект» и «Telegram Stars»
+    callback = update.get("callback_query")
+    if callback and BOT_TOKEN:
+        cb_id = callback["id"]
+        cb_data = callback.get("data", "")
+        cb_msg = callback.get("message") or {}
+        cb_chat_id = cb_msg.get("chat", {}).get("id")
+        cb_user_id = callback.get("from", {}).get("id", 0)
+
+        client = get_client()
+        close_after = _http_client is None
+        try:
+            await client.post(f"{TELEGRAM_API}/answerCallbackQuery", json={"callback_query_id": cb_id})
+
+            if cb_chat_id and cb_data == "donate_menu":
+                await client.post(
+                    f"{TELEGRAM_API}/sendMessage",
+                    json={
+                        "chat_id": cb_chat_id,
+                        "text": donate_text,
+                        "parse_mode": "HTML",
+                        "reply_markup": donate_keyboard,
+                    },
+                )
+            elif cb_chat_id and cb_data == "donate_stars":
+                await client.post(
+                    f"{TELEGRAM_API}/sendMessage",
+                    json={
+                        "chat_id": cb_chat_id,
+                        "text": "⭐ <b>Поддержка в Telegram Stars</b>\n\nВыберите количество звёзд — оплата проходит в 2 касания внутри Telegram:",
+                        "parse_mode": "HTML",
+                        "reply_markup": {
+                            "inline_keyboard": [
+                                [
+                                    {"text": "⭐ 25", "callback_data": "stars_25"},
+                                    {"text": "⭐ 50", "callback_data": "stars_50"},
+                                    {"text": "⭐ 100", "callback_data": "stars_100"},
+                                    {"text": "⭐ 250", "callback_data": "stars_250"},
+                                ]
+                            ]
+                        },
+                    },
+                )
+            elif cb_chat_id and cb_data.startswith("stars_"):
+                try:
+                    amount = max(1, min(int(cb_data.split("_", 1)[1]), 10000))
+                except ValueError:
+                    amount = 50
+                await client.post(
+                    f"{TELEGRAM_API}/sendInvoice",
+                    json={
+                        "chat_id": cb_chat_id,
+                        "title": "Поддержка NHL Live",
+                        "description": f"Добровольный донат на развитие проекта и оплату серверов ({amount} ⭐)",
+                        "payload": f"donate_stars_{amount}_{cb_user_id}",
+                        "provider_token": "",
+                        "currency": "XTR",
+                        "prices": [{"label": f"{amount} Telegram Stars", "amount": amount}],
+                    },
+                )
+        except Exception as e:
+            print(f"[TG CALLBACK ERROR] {e}")
+        finally:
+            if close_after:
+                await client.aclose()
+        return {"ok": True}
+
     message = update.get("message")
     if not message:
         return {"ok": True}
 
     chat_id = message["chat"]["id"]
+
+    # 3. Благодарность после успешной оплаты звёздами
+    successful_payment = message.get("successful_payment")
+    if successful_payment and BOT_TOKEN:
+        paid_stars = successful_payment.get("total_amount", 0)
+        client = get_client()
+        close_after = _http_client is None
+        try:
+            await client.post(
+                f"{TELEGRAM_API}/sendMessage",
+                json={
+                    "chat_id": chat_id,
+                    "text": f"🙏 Спасибо большое за поддержку проекта ({paid_stars} ⭐)! Это помогает оплачивать серверы и развивать приложение.",
+                },
+            )
+        except Exception as e:
+            print(f"[TG PAYMENT THANKS ERROR] {e}")
+        finally:
+            if close_after:
+                await client.aclose()
+        return {"ok": True}
+
     text = message.get("text", "")
 
-    if text.startswith("/start") or text in ("/matches", "/standings", "/leaders", "/news", "/donate", "/help"):
-        donate_url = "https://t.me/tribute/app?startapp=dTl8"
+    if text.startswith("/donate") and BOT_TOKEN:
+        client = get_client()
+        close_after = _http_client is None
+        try:
+            await client.post(
+                f"{TELEGRAM_API}/sendMessage",
+                json={
+                    "chat_id": chat_id,
+                    "text": donate_text,
+                    "parse_mode": "HTML",
+                    "reply_markup": donate_keyboard,
+                },
+            )
+        except Exception as e:
+            print(f"[TG DONATE ERROR] {e}")
+        finally:
+            if close_after:
+                await client.aclose()
+        return {"ok": True}
 
+    if text.startswith("/start") or text in ("/matches", "/standings", "/leaders", "/news", "/help"):
         keyboard = {
             "inline_keyboard": [
                 [
-                    {"text": "📅 Матчи", "web_app": {"url": f"{WEBAPP_URL}/?v=2&section=matches"}},
-                    {"text": "📊 Таблица", "web_app": {"url": f"{WEBAPP_URL}/?v=2&section=standings"}},
+                    {"text": "📅 Матчи", "web_app": {"url": f"{WEBAPP_URL}/?v=3&section=matches"}},
+                    {"text": "📊 Таблица", "web_app": {"url": f"{WEBAPP_URL}/?v=3&section=standings"}},
                 ],
                 [
-                    {"text": "🏆 Лидеры", "web_app": {"url": f"{WEBAPP_URL}/?v=2&section=leaders"}},
-                    {"text": "🎯 Драфт", "web_app": {"url": f"{WEBAPP_URL}/?v=2&section=draft"}},
+                    {"text": "🏆 Лидеры", "web_app": {"url": f"{WEBAPP_URL}/?v=3&section=leaders"}},
+                    {"text": "🎯 Драфт", "web_app": {"url": f"{WEBAPP_URL}/?v=3&section=draft"}},
                 ],
                 [
-                    {"text": "🔄 Трансферы", "web_app": {"url": f"{WEBAPP_URL}/?v=2&section=transactions"}},
-                    {"text": "📢 Новости", "web_app": {"url": f"{WEBAPP_URL}/?v=2&section=news"}},
+                    {"text": "🔄 Трансферы", "web_app": {"url": f"{WEBAPP_URL}/?v=3&section=transactions"}},
+                    {"text": "📢 Новости", "web_app": {"url": f"{WEBAPP_URL}/?v=3&section=news"}},
                 ],
                 [
-                    {"text": "☕ Поддержать проект", "url": donate_url},
+                    {"text": "☕ Поддержать проект", "callback_data": "donate_menu"},
                 ],
             ],
         }
