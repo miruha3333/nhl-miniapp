@@ -3489,7 +3489,7 @@ async function loadPlayers() {
       limit: String(currentLimit),
       category: currentCat,
       subgroup: currentLeadersSubgroup,
-      v: "8",
+      v: "9",
     });
     if (seasonId) params.set("season", seasonId);
 
@@ -5642,20 +5642,30 @@ async function openFutureGamePreview(gameId, awayAbbrev, homeAbbrev, awayLogo, h
       fetch(`${API_BASE}/api/moneypuck/lines/${encodeURIComponent(homeCode)}`).then(r => r.json()).catch(() => null),
     ]).then(([mpT, aLines, hLines]) => {
       const xgRow = document.getElementById("pregame-xg-row");
-      const aMp = mpT?.teams?.[awayCode];
-      const hMp = mpT?.teams?.[homeCode];
+      const teamsDict = mpT?.teams || {};
+      const aMp = teamsDict[awayCode] || teamsDict[normalizeTeamAbbr(awayCode)] || null;
+      const hMp = teamsDict[homeCode] || teamsDict[normalizeTeamAbbr(homeCode)] || null;
       if (xgRow && (aMp || hMp)) {
-        const aVal = aMp?.xGoalsPct ?? null;
-        const hVal = hMp?.xGoalsPct ?? null;
-        const aCol = aVal != null && hVal != null && aVal !== hVal ? (aVal > hVal ? "#2ecc71" : "#ff4d4d") : "#ffffff";
-        const hCol = aVal != null && hVal != null && aVal !== hVal ? (hVal > aVal ? "#2ecc71" : "#ff4d4d") : "#ffffff";
-        xgRow.innerHTML = `
-          <div class="comp-row">
-            <div class="val away" style="color:${aCol} !important;font-weight:700;">${aVal != null ? `${aVal}%` : "—"}</div>
-            <div class="metric">Ожидаемые голы (xGF%)</div>
-            <div class="val home" style="color:${hCol} !important;font-weight:700;">${hVal != null ? `${hVal}%` : "—"}</div>
-          </div>
-        `;
+        const extractXg = (obj) => {
+          if (!obj) return null;
+          const v = obj.xGoalsPct ?? obj.xGoalsPercentage;
+          if (v == null || Number.isNaN(Number(v))) return null;
+          const n = Number(v);
+          return +(n <= 1.5 ? n * 100 : n).toFixed(1);
+        };
+        const aVal = extractXg(aMp);
+        const hVal = extractXg(hMp);
+        if (aVal != null || hVal != null) {
+          const aCol = aVal != null && hVal != null && aVal !== hVal ? (aVal > hVal ? "#2ecc71" : "#ff4d4d") : "#ffffff";
+          const hCol = aVal != null && hVal != null && aVal !== hVal ? (hVal > aVal ? "#2ecc71" : "#ff4d4d") : "#ffffff";
+          xgRow.innerHTML = `
+            <div class="comp-row">
+              <div class="val away" style="color:${aCol} !important;font-weight:700;">${aVal != null ? `${aVal}%` : "—"}</div>
+              <div class="metric">Ожидаемые голы (xGF%)</div>
+              <div class="val home" style="color:${hCol} !important;font-weight:700;">${hVal != null ? `${hVal}%` : "—"}</div>
+            </div>
+          `;
+        }
       }
 
       const lSlot = document.getElementById("pregame-mp-lines-slot");
