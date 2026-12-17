@@ -3489,6 +3489,7 @@ async function loadPlayers() {
       limit: String(currentLimit),
       category: currentCat,
       subgroup: currentLeadersSubgroup,
+      v: "2",
     });
     if (seasonId) params.set("season", seasonId);
 
@@ -3590,7 +3591,7 @@ async function loadGoalieCards() {
   if (body) body.innerHTML = '<div class="loading">Загрузка статистики вратарей...</div>';
   try {
     const seasonId = seasonIdFromEndDate(selectedSeasonEndDate);
-    const params = new URLSearchParams({ limit: "100" });
+    const params = new URLSearchParams({ limit: "100", v: "2" });
     if (seasonId) params.set("season", seasonId);
 
     const [res, mpRes] = await Promise.all([
