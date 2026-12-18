@@ -2843,7 +2843,7 @@ function renderDraftPicks() {
 
 // 1. ВКЛАДКА: МАТЧИ
 async function loadSchedule(silent = false) {
-  if (currentLeague === "AHL" && window.AHL) return window.AHL.loadSchedule(silent);
+  if (currentLeague !== "NHL" && window.AHL) return window.AHL.loadSchedule(silent);
   const games = document.getElementById("games");
   const dateInput = document.getElementById("date-picker");
   const liveBanner = document.getElementById("live-status-banner");
@@ -7182,37 +7182,6 @@ function initApp() {
     else loadGoalieCards();
   });
 
-  document.querySelectorAll("#skater-categories button").forEach(button => {
-    button.onclick = () => {
-      document.querySelectorAll("#skater-categories button").forEach(item => item.classList.remove("active"));
-      button.classList.add("active");
-      if (currentLeague !== "NHL" && window.AHL) {
-        window.AHL.setLeadersMode("skaters", button.dataset.cat);
-        return;
-      }
-      currentCat = button.dataset.cat;
-      currentLimit = 25;
-      loadPlayers();
-    };
-  });
-
-  document.querySelectorAll("#goalie-categories button").forEach(button => {
-    button.onclick = () => {
-      document.querySelectorAll("#goalie-categories button").forEach(item => item.classList.remove("active"));
-      button.classList.add("active");
-
-      const key = button.dataset.goalieSort;
-      if (currentLeague !== "NHL" && window.AHL) {
-        window.AHL.setLeadersMode("goalies", key);
-        return;
-      }
-      currentGoalieSortAsc = currentGoalieSortKey === key ? !currentGoalieSortAsc : (key === "gaa" || key === "losses");
-      currentGoalieSortKey = key;
-
-      if (cachedGoaliesList.length > 0) renderGoaliesFromCache();
-      else loadGoalieCards();
-    };
-  });
 
  document.querySelectorAll("#skater-categories button").forEach(button => {
     button.onclick = () => {
