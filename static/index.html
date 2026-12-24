@@ -1273,6 +1273,222 @@ select.date-input option {
   background: var(--accent);
 }
 
+.cw-card {
+  position: relative;
+  overflow: hidden;
+  border-radius: 16px;
+  border: 1px solid #242d42;
+  background: linear-gradient(155deg, #101727 0%, #0a0e18 100%);
+  padding: 14px;
+  margin-bottom: 14px;
+}
+.cw-hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: 112px 1fr;
+  gap: 12px;
+  align-items: end;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255,255,255,0.08);
+}
+.cw-left-art {
+  position: relative;
+  height: 138px;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 10px;
+  background: radial-gradient(circle at 40% 50%, rgba(255,255,255,0.06), transparent 70%);
+}
+.cw-watermark {
+  position: absolute;
+  width: 140px;
+  height: 140px;
+  top: 6px;
+  left: -14px;
+  opacity: 0.16;
+  pointer-events: none;
+  object-fit: contain;
+}
+.cw-num {
+  position: absolute;
+  top: 2px;
+  left: 4px;
+  font-family: "Oswald", sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  color: rgba(255,255,255,0.92);
+  z-index: 2;
+}
+.cw-mug {
+  position: relative;
+  width: 108px;
+  height: 108px;
+  object-fit: cover;
+  object-position: top;
+  z-index: 1;
+}
+.cw-right-head {
+  position: relative;
+  min-width: 0;
+}
+.cw-club-badge {
+  position: absolute;
+  top: 0;
+  right: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: #0d1322;
+  border: 2px solid rgba(255,255,255,0.16);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 5px;
+}
+.cw-club-badge img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+.cw-first {
+  font-size: 13px;
+  color: var(--silver-dim);
+  padding-right: 46px;
+}
+.cw-last {
+  font-family: "Oswald", sans-serif;
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: #fff;
+  padding-right: 46px;
+}
+.cw-sub {
+  margin-top: 3px;
+  font-size: 10px;
+  letter-spacing: .06em;
+  text-transform: uppercase;
+  color: var(--silver-dim);
+}
+.cw-big-tiles {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin-top: 10px;
+}
+.cw-tile {
+  padding: 8px 6px;
+  border-radius: 10px;
+  text-align: center;
+}
+.cw-tile.off { background: linear-gradient(135deg, #139359, #0e6b40); }
+.cw-tile.def { background: linear-gradient(135deg, #6d63bc, #4d4591); }
+.cw-tile-lbl {
+  font-family: "Oswald", sans-serif;
+  font-size: 10px;
+  letter-spacing: .07em;
+  color: rgba(255,255,255,0.88);
+}
+.cw-tile-val {
+  font-family: "Oswald", sans-serif;
+  font-size: 30px;
+  font-weight: 700;
+  line-height: 1.05;
+  color: #fff;
+}
+.cw-mid-strip {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 10px 2px;
+}
+.cw-season {
+  font-family: "Oswald", sans-serif;
+  font-size: 18px;
+  font-weight: 700;
+  color: #fff;
+}
+.cw-stats-inline {
+  font-family: "Roboto Mono", monospace;
+  font-size: 12px;
+  color: var(--silver-dim);
+  text-align: right;
+}
+.cw-stats-inline strong {
+  color: #fff;
+  font-size: 13px;
+}
+.cw-panels {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+.cw-panel {
+  border-radius: 12px;
+  padding: 10px;
+}
+.cw-panel.off {
+  background: rgba(16, 48, 43, 0.58);
+  border: 1px solid rgba(23, 201, 120, 0.16);
+}
+.cw-panel.def {
+  background: rgba(33, 35, 68, 0.58);
+  border: 1px solid rgba(140, 130, 255, 0.16);
+}
+.cw-row {
+  margin-bottom: 9px;
+}
+.cw-row:last-child { margin-bottom: 0; }
+.cw-row-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  font-size: 11px;
+  margin-bottom: 4px;
+}
+.cw-row-lbl { color: #b8c2cc; }
+.cw-row-num {
+  font-family: "Roboto Mono", monospace;
+  font-weight: 700;
+  font-size: 12px;
+}
+.cw-bar-bg {
+  width: 100%;
+  height: 6px;
+  border-radius: 4px;
+  background: rgba(0,0,0,0.35);
+  overflow: hidden;
+}
+.cw-bar-fill {
+  height: 100%;
+  border-radius: 4px;
+}
+.cw-foot {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 10px;
+  font-size: 9px;
+  color: var(--silver-dim);
+}
+.cw-dl-btn {
+  width: 100%;
+  margin-top: 10px;
+  padding: 10px;
+  border-radius: 10px;
+  border: 1px solid var(--accent);
+  background: rgba(31, 95, 206, 0.22);
+  color: #fff;
+  font-family: "Oswald", sans-serif;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: .04em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
 .vcard-wrap {
   padding: 14px;
   border-radius: 16px;
@@ -4702,6 +4918,325 @@ async function generatePlayerCardPng(info) {
   }
 }
 
+function mountVisualPlayerCard({ player, skater, fullName, teamAbbr, position, headshotUrl, birthDisplay }) {
+  const slot = document.getElementById("player-visual-card-slot");
+  if (!slot || !skater?.pcts) return;
+
+  const pcts = skater.pcts;
+  const sub = player?.featuredStats?.regularSeason?.subSeason || {};
+  const gp = sub.gamesPlayed ?? skater.gamesPlayed ?? 0;
+  const g = sub.goals ?? skater.goals ?? 0;
+  const a = sub.assists ?? skater.assists ?? 0;
+  const pts = sub.points ?? skater.points ?? (g + a);
+  const pkMin = Math.round((skater.pkSec || 0) / 60);
+  const pim = skater.penaltyMinutes ?? 0;
+
+  const parts = String(fullName || "").trim().split(/\s+/);
+  const firstName = parts[0] || "";
+  const lastName = parts.slice(1).join(" ") || firstName;
+  const ageMatch = String(birthDisplay || "").match(/\(([^)]+)\)/);
+  const ageStr = ageMatch ? ageMatch[1].toUpperCase() : "";
+  const logoUrl = teamAbbr ? `https://assets.nhle.com/logos/nhl/svg/${escapeHtml(teamAbbr)}_light.svg` : "";
+
+  const offRows = [
+    { label: "атака (очки)", val: pcts.offense, color: "#17c978" },
+    { label: "снайпер (голы)", val: pcts.sniper, color: "#17c978" },
+    { label: "ассистент", val: pcts.playmaker, color: "#17c978" },
+    { label: "опасность (xG)", val: pcts.xg, color: "#17c978" },
+    { label: "зараб. удаления", val: pcts.penDrawn, color: "#17c978" },
+  ];
+  const defRows = [
+    { label: `защита (${pkMin}м ПК)`, val: pcts.defensePk, color: "#8c82ff" },
+    { label: `грубость (${pim}м)`, val: pcts.roughness, color: "#8c82ff" },
+    { label: "силовая (хиты)", val: pcts.hits, color: "#8c82ff" },
+    { label: "блоки бросков", val: pcts.blocks, color: "#8c82ff" },
+    { label: "влияние 5v5", val: pcts.xgf5v5, color: "#8c82ff" },
+  ];
+
+  const drawRow = (r) => `
+    <div class="cw-row">
+      <div class="cw-row-top">
+        <span class="cw-row-lbl">${escapeHtml(r.label)}</span>
+        <span class="cw-row-num" style="color:${r.color};">${r.val}</span>
+      </div>
+      <div class="cw-bar-bg">
+        <div class="cw-bar-fill" style="width:${r.val}%;background:${r.color};"></div>
+      </div>
+    </div>
+  `;
+
+  slot.innerHTML = `
+    <div class="cw-card">
+      <div class="cw-hero">
+        <div class="cw-left-art">
+          ${logoUrl ? `<img class="cw-watermark" src="${logoUrl}" alt="" onerror="this.style.display='none'">` : ""}
+          ${player?.sweaterNumber != null ? `<div class="cw-num">#${escapeHtml(player.sweaterNumber)}</div>` : ""}
+          <img class="cw-mug" src="${escapeHtml(headshotUrl)}" alt="" onerror="this.src='https://assets.nhle.com/mugs/nhl/default-player.png'">
+        </div>
+        <div class="cw-right-head">
+          ${logoUrl ? `<div class="cw-club-badge"><img src="${logoUrl}" alt="" onerror="this.style.display='none'"></div>` : ""}
+          ${lastName !== firstName ? `<div class="cw-first">${escapeHtml(firstName)}</div>` : ""}
+          <div class="cw-last">${escapeHtml(lastName)}</div>
+          <div class="cw-sub">${escapeHtml([position, ageStr, teamAbbr].filter(Boolean).join(" · "))}</div>
+          <div class="cw-big-tiles">
+            <div class="cw-tile off">
+              <div class="cw-tile-lbl">НАПАДЕНИЕ</div>
+              <div class="cw-tile-val">${pcts.offTotal}</div>
+            </div>
+            <div class="cw-tile def">
+              <div class="cw-tile-lbl">ЗАЩИТА</div>
+              <div class="cw-tile-val">${pcts.defTotal}</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="cw-mid-strip">
+        <div class="cw-season">2026 - 2027</div>
+        <div class="cw-stats-inline">
+          <strong>${gp}</strong> и &nbsp;<strong>${g}</strong> г &nbsp;<strong>${a}</strong> п &nbsp;<strong>${pts}</strong> о
+        </div>
+      </div>
+
+      <div class="cw-panels">
+        <div class="cw-panel off">${offRows.map(drawRow).join("")}</div>
+        <div class="cw-panel def">${defRows.map(drawRow).join("")}</div>
+      </div>
+
+      <div class="cw-foot">
+        <span>Процентили лиги (мин. 8 и) · MoneyPuck</span>
+        <strong style="font-family:'Oswald',sans-serif;font-size:12px;color:#fff;letter-spacing:.05em;">NHL LIVE</strong>
+      </div>
+      <button class="cw-dl-btn" id="vcard-export-btn" type="button">📸 Скачать / Поделиться карточкой (PNG)</button>
+    </div>
+  `;
+
+  const btn = document.getElementById("vcard-export-btn");
+  if (btn) {
+    btn.onclick = () => generatePlayerCardPng({
+      firstName,
+      lastName,
+      fullName,
+      sweater: player?.sweaterNumber,
+      teamAbbr,
+      position,
+      ageStr,
+      headshotUrl,
+      gp, g, a, pts,
+      pcts,
+      offRows,
+      defRows,
+    });
+  }
+}
+
+async function generatePlayerCardPng(info) {
+  const btn = document.getElementById("vcard-export-btn");
+  if (btn) { btn.disabled = true; btn.textContent = "Создаём картинку..."; }
+
+  const loadProxiedImg = (url) => new Promise((resolve) => {
+    if (!url) return resolve(null);
+    const img = new Image();
+    img.crossOrigin = "anonymous";
+    const timer = setTimeout(() => resolve(null), 4500);
+    img.onload = () => { clearTimeout(timer); resolve(img); };
+    img.onerror = () => { clearTimeout(timer); resolve(null); };
+    img.src = url.startsWith("https://assets.nhle.com/")
+      ? `${API_BASE}/api/img-proxy?url=${encodeURIComponent(url)}`
+      : url;
+  });
+
+  const roundRect = (ctx, x, y, w, h, r) => {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.arcTo(x + w, y, x + w, y + h, r);
+    ctx.arcTo(x + w, y + h, x, y + h, r);
+    ctx.arcTo(x, y + h, x, y, r);
+    ctx.arcTo(x, y, x + w, y, r);
+    ctx.closePath();
+  };
+
+  try {
+    const logoUrl = info.teamAbbr ? `https://assets.nhle.com/logos/nhl/svg/${info.teamAbbr}_light.svg` : "";
+    const [mugImg, logoImg] = await Promise.all([
+      loadProxiedImg(info.headshotUrl),
+      loadProxiedImg(logoUrl),
+    ]);
+
+    const W = 900, H = 940;
+    const canvas = document.createElement("canvas");
+    canvas.width = W;
+    canvas.height = H;
+    const ctx = canvas.getContext("2d");
+
+    // Основной тёмный фон
+    const bgGrad = ctx.createLinearGradient(0, 0, W, H);
+    bgGrad.addColorStop(0, "#101727");
+    bgGrad.addColorStop(1, "#090c14");
+    ctx.fillStyle = bgGrad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Водяной знак логотипа клуба слева вверху
+    if (logoImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.rect(0, 0, 320, 310);
+      ctx.clip();
+      ctx.globalAlpha = 0.14;
+      ctx.drawImage(logoImg, -20, 10, 310, 310);
+      ctx.restore();
+    }
+
+    // Номер игрока
+    if (info.sweater != null) {
+      ctx.fillStyle = "rgba(255,255,255,0.92)";
+      ctx.font = "bold 46px Oswald, sans-serif";
+      ctx.fillText(`#${info.sweater}`, 34, 64);
+    }
+
+    // Фото игрока (крупный портрет снизу левой зоны)
+    if (mugImg) {
+      ctx.save();
+      ctx.drawImage(mugImg, 22, 66, 255, 255);
+      ctx.restore();
+    }
+
+    // Логотип клуба в круглом бейдже справа вверху
+    if (logoImg) {
+      ctx.save();
+      ctx.beginPath();
+      ctx.arc(W - 84, 84, 48, 0, Math.PI * 2);
+      ctx.fillStyle = "#0d1322";
+      ctx.fill();
+      ctx.lineWidth = 3;
+      ctx.strokeStyle = "rgba(255,255,255,0.22)";
+      ctx.stroke();
+      ctx.restore();
+      ctx.drawImage(logoImg, W - 118, 50, 68, 68);
+    }
+
+    // Имя, фамилия, подзаголовок
+    if (info.lastName !== info.firstName) {
+      ctx.fillStyle = "#9ca3aa";
+      ctx.font = "500 26px Inter, sans-serif";
+      ctx.fillText(info.firstName, 310, 64);
+    }
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 54px Oswald, sans-serif";
+    ctx.fillText(info.lastName || info.fullName, 310, 120);
+
+    const meta = [info.position, info.ageStr, info.teamAbbr].filter(Boolean).join(" · ");
+    ctx.fillStyle = "#9ca3aa";
+    ctx.font = "600 20px Inter, sans-serif";
+    ctx.fillText(meta, 310, 152);
+
+    // Две крупные цветные плитки НАПАДЕНИЕ / ЗАЩИТА
+    const offGrad = ctx.createLinearGradient(310, 174, 575, 304);
+    offGrad.addColorStop(0, "#139359");
+    offGrad.addColorStop(1, "#0e6b40");
+    roundRect(ctx, 310, 174, 265, 130, 14);
+    ctx.fillStyle = offGrad;
+    ctx.fill();
+
+    const defGrad = ctx.createLinearGradient(595, 174, 860, 304);
+    defGrad.addColorStop(0, "#6d63bc");
+    defGrad.addColorStop(1, "#4d4591");
+    roundRect(ctx, 595, 174, 265, 130, 14);
+    ctx.fillStyle = defGrad;
+    ctx.fill();
+
+    ctx.textAlign = "center";
+    ctx.fillStyle = "rgba(255,255,255,0.9)";
+    ctx.font = "bold 19px Oswald, sans-serif";
+    ctx.fillText("НАПАДЕНИЕ", 442, 210);
+    ctx.fillText("ЗАЩИТА", 727, 210);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 62px Oswald, sans-serif";
+    ctx.fillText(String(info.pcts.offTotal), 442, 282);
+    ctx.fillText(String(info.pcts.defTotal), 727, 282);
+    ctx.textAlign = "left";
+
+    // Разделитель и строка сезона
+    ctx.fillStyle = "rgba(255,255,255,0.08)";
+    ctx.fillRect(36, 324, W - 72, 2);
+
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 36px Oswald, sans-serif";
+    ctx.fillText("2026 - 2027", 36, 382);
+
+    ctx.textAlign = "right";
+    ctx.font = "bold 28px Roboto Mono, monospace";
+    ctx.fillText(`${info.gp} и  ${info.g} г  ${info.a} п  ${info.pts} о`, W - 36, 382);
+    ctx.textAlign = "left";
+
+    // Левая зелёная и правая фиолетовая панели
+    roundRect(ctx, 36, 412, 404, 430, 16);
+    ctx.fillStyle = "rgba(16, 48, 43, 0.72)";
+    ctx.fill();
+    roundRect(ctx, 460, 412, 404, 430, 16);
+    ctx.fillStyle = "rgba(33, 35, 68, 0.72)";
+    ctx.fill();
+
+    const drawCol = (rows, startX) => {
+      rows.forEach((r, idx) => {
+        const y = 458 + idx * 78;
+        ctx.fillStyle = "#b8c2cc";
+        ctx.font = "500 20px Inter, sans-serif";
+        ctx.fillText(r.label, startX, y);
+        ctx.textAlign = "right";
+        ctx.fillStyle = r.color;
+        ctx.font = "bold 24px Roboto Mono, monospace";
+        ctx.fillText(String(r.val), startX + 348, y);
+        ctx.textAlign = "left";
+
+        roundRect(ctx, startX, y + 13, 348, 10, 5);
+        ctx.fillStyle = "rgba(0,0,0,0.38)";
+        ctx.fill();
+
+        if (r.val > 0) {
+          roundRect(ctx, startX, y + 13, Math.max(10, (348 * r.val) / 100), 10, 5);
+          ctx.fillStyle = r.color;
+          ctx.fill();
+        }
+      });
+    };
+    drawCol(info.offRows, 64);
+    drawCol(info.defRows, 488);
+
+    // Подвал
+    ctx.fillStyle = "#7b8490";
+    ctx.font = "500 17px Inter, sans-serif";
+    ctx.fillText("Процентили среди игроков NHL (мин. 8 матчей) · Данные MoneyPuck", 36, 896);
+    ctx.textAlign = "right";
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "bold 26px Oswald, sans-serif";
+    ctx.fillText("NHL LIVE", W - 36, 898);
+
+    const dataUrl = canvas.toDataURL("image/png");
+    const modal = document.createElement("div");
+    modal.className = "h2h-modal-wrap";
+    modal.innerHTML = `
+      <div class="h2h-modal" style="text-align:center;">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+          <span style="font-family:'Oswald',sans-serif;font-size:15px;font-weight:700;">КАРТОЧКА ИГРОКА (PNG)</span>
+          <button id="close-png-modal" style="background:none;border:none;color:var(--silver-dim);font-size:22px;cursor:pointer;">✕</button>
+        </div>
+        <img src="${dataUrl}" style="width:100%;border-radius:12px;border:1px solid var(--border);" alt="">
+        <div style="font-size:11px;color:var(--silver-dim);margin:8px 0;">На телефоне зажмите картинку пальцем, чтобы сохранить или переслать в Telegram</div>
+        <a href="${dataUrl}" download="${escapeHtml(info.fullName.replace(/\s+/g, "_"))}.png" class="cw-dl-btn" style="display:block;text-decoration:none;text-align:center;">⬇ Скачать файл PNG</a>
+      </div>
+    `;
+    document.body.appendChild(modal);
+    modal.addEventListener("click", (e) => {
+      if (e.target === modal || e.target.id === "close-png-modal") modal.remove();
+    });
+  } catch (_) {
+    alert("Не удалось сформировать картинку");
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = "📸 Скачать / Поделиться карточкой (PNG)"; }
+  }
+}
+
 // КАРТОЧКА ИГРОКА
 async function openPlayerDetail(playerId) {
   openDetail({ type: "player", fn: () => openPlayerDetail(playerId) });
@@ -4754,6 +5289,8 @@ async function openPlayerDetail(playerId) {
         <div><div class="label">Хват</div><div class="value">${escapeHtml(val(player.shootsCatches))}</div></div>
         <div style="grid-column:1/-1;"><div class="label">Драфт</div><div class="value">${escapeHtml(draftText)}</div></div>
       </div>
+
+      <div id="player-visual-card-slot"></div>
 
       <div id="player-visual-card-slot"></div>
 
@@ -4929,15 +5466,23 @@ async function openPlayerDetail(playerId) {
                 <div class="edge-val-row"><div class="edge-val" style="color:${(s.onIceXgf5v5 ?? s.onIceXgfPct) >= 50 ? "#2ecc71" : "#ff4d4d"};">${val(s.onIceXgf5v5 ?? s.onIceXgfPct)}%</div><span class="edge-pct-badge">GameScore: ${s.gameScore}</span></div>
               </div>
               <div class="edge-card">
-                <div class="edge-label">Пасы: 1-е / 2-е</div>
-                <div class="edge-val-row"><div class="edge-val">${s.primaryAssists} <span style="color:var(--silver-dim);font-size:13px;">/ ${s.secondaryAssists}</span></div><span class="edge-pct-badge">Пятак: ${s.highDangerShots}</span></div>
-              </div>
-              <div class="edge-card">
                 <div class="edge-label">Удаления (зараб / получ)</div>
                 <div class="edge-val-row"><div class="edge-val">${s.penaltiesDrawn} <span style="color:var(--silver-dim);font-size:13px;">/ ${s.penaltiesTaken}</span></div><span class="edge-pct-badge" style="color:${s.penDiff >= 0 ? "#2ecc71" : "#ff4d4d"};">${s.penDiff > 0 ? "+" : ""}${s.penDiff}</span></div>
               </div>
             </div>
           `;
+          if (s.pcts) {
+            mountVisualPlayerCard({
+              player,
+              skater: s,
+              fullName,
+              teamAbbr,
+              position,
+              headshotUrl,
+              birthDisplay,
+            });
+          }
+        }
           if (s.pcts) {
             mountVisualPlayerCard({
               player,
