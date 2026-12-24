@@ -5483,7 +5483,8 @@ async function openPlayerDetail(playerId) {
             });
           }
         }
-        outHtml += renderPlayerEdgeBlock(edgeData, position);
+        }
+            outHtml += renderPlayerEdgeBlock(edgeData, position);
         slot.innerHTML = outHtml;
       })
       .catch(() => {
