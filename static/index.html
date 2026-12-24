@@ -2443,6 +2443,8 @@ function switchTab(tab, fromBack = false) {
     if (!fromBack) resetLeadersToSkaters();
     if (leadersMode === "favorites") renderFavoritePlayers();
     else if (leadersMode === "goalies") loadGoalieCards();
+    else if (leadersMode === "milestones") loadMilestones();
+    else if (leadersMode === "moneypuck") loadMoneyPuckSkaterLeaders();
     else loadPlayers();
   }
   if (safeTab === "draft") {
@@ -2843,7 +2845,7 @@ function renderDraftPicks() {
 
 // 1. ВКЛАДКА: МАТЧИ
 async function loadSchedule(silent = false) {
-  if (currentLeague === "AHL" && window.AHL) return window.AHL.loadSchedule(silent);
+  if (currentLeague !== "NHL" && window.AHL) return window.AHL.loadSchedule(silent);
   const games = document.getElementById("games");
   const dateInput = document.getElementById("date-picker");
   const liveBanner = document.getElementById("live-status-banner");
@@ -3441,6 +3443,7 @@ function setLeadersSubgroup(group) {
   document.getElementById("leaders-rookies-btn")?.classList.toggle("active", group === "rookies");
   document.getElementById("leaders-goalies-btn")?.classList.remove("active");
   document.getElementById("leaders-milestones-btn")?.classList.remove("active");
+  document.getElementById("leaders-mp-btn")?.classList.remove("active");
   document.getElementById("leaders-favs-btn")?.classList.remove("active");
 
   const sCat = document.getElementById("skater-categories");
@@ -7178,10 +7181,6 @@ function initApp() {
     const gCat = document.getElementById("goalie-categories");
     if (gCat) gCat.style.display = "grid";
 
-    if (cachedGoaliesList.length > 0) renderGoaliesFromCache();
-    else loadGoalieCards();
-  });
-
   document.querySelectorAll("#skater-categories button").forEach(button => {
     button.onclick = () => {
       document.querySelectorAll("#skater-categories button").forEach(item => item.classList.remove("active"));
@@ -7214,45 +7213,14 @@ function initApp() {
     };
   });
 
- document.querySelectorAll("#skater-categories button").forEach(button => {
-    button.onclick = () => {
-      document.querySelectorAll("#skater-categories button").forEach(item => item.classList.remove("active"));
-      button.classList.add("active");
-      if (currentLeague === "AHL" && window.AHL) {
-        window.AHL.setLeadersMode("skaters", button.dataset.cat);
-        return;
-      }
-      currentCat = button.dataset.cat;
-      currentLimit = 25;
-      loadPlayers();
-    };
-  });
-
-  document.querySelectorAll("#goalie-categories button").forEach(button => {
-    button.onclick = () => {
-      document.querySelectorAll("#goalie-categories button").forEach(item => item.classList.remove("active"));
-      button.classList.add("active");
-
-      const key = button.dataset.goalieSort;
-      if (currentLeague === "AHL" && window.AHL) {
-        window.AHL.setLeadersMode("goalies", key);
-        return;
-      }
-      currentGoalieSortAsc = currentGoalieSortKey === key ? !currentGoalieSortAsc : (key === "gaa" || key === "losses");
-      currentGoalieSortKey = key;
-
-      if (cachedGoaliesList.length > 0) renderGoaliesFromCache();
-      else loadGoalieCards();
-    };
-  });
-
   safeOn("tx-sub-transfers", "click", () => {
     txSubTab = "transfers";
     document.getElementById("tx-sub-transfers")?.classList.add("active");
     document.getElementById("tx-sub-injuries")?.classList.remove("active");
     document.getElementById("tx-filters-wrap").style.display = "";
     document.getElementById("inj-filters-wrap").style.display = "none";
-    if (!cachedTransactionsList.length) loadTransactions();
+    const hasTx = USE_TG_TRANSFERS ? cachedTgTransfersList.length > 0 : cachedTransactionsList.length > 0;
+    if (!hasTx) loadTransactions();
     else renderTransactionsList();
   });
 
