@@ -3681,6 +3681,7 @@ async function loadMilestones() {
   document.getElementById("leaders-def-btn")?.classList.remove("active");
   document.getElementById("leaders-rookies-btn")?.classList.remove("active");
   document.getElementById("leaders-goalies-btn")?.classList.remove("active");
+  document.getElementById("leaders-mp-btn")?.classList.remove("active");
   document.getElementById("leaders-favs-btn")?.classList.remove("active");
 
   const sCat = document.getElementById("skater-categories");
@@ -7180,6 +7181,10 @@ function initApp() {
     if (sCat) sCat.style.display = "none";
     const gCat = document.getElementById("goalie-categories");
     if (gCat) gCat.style.display = "grid";
+
+    if (cachedGoaliesList.length > 0) renderGoaliesFromCache();
+    else loadGoalieCards();
+  });
 
   document.querySelectorAll("#skater-categories button").forEach(button => {
     button.onclick = () => {
