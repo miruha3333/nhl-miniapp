@@ -5483,19 +5483,6 @@ async function openPlayerDetail(playerId) {
             });
           }
         }
-          if (s.pcts) {
-            mountVisualPlayerCard({
-              player,
-              skater: s,
-              fullName,
-              teamAbbr,
-              position,
-              headshotUrl,
-              birthDisplay,
-            });
-          }
-        }
-
         outHtml += renderPlayerEdgeBlock(edgeData, position);
         slot.innerHTML = outHtml;
       })
