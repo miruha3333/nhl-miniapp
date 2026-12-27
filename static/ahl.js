@@ -256,7 +256,6 @@
                 <div class="team ahl-team-btn" data-ht-team-id="${escapeHtml(away.id)}" data-ht-league="${escapeHtml(lg)}" data-ahl-team-name="${escapeHtml(away.name)}" data-ahl-team-abbr="${escapeHtml(away.abbrev)}" data-ahl-team-logo="${escapeHtml(away.logo)}">
                   <img class="team-logo" src="${escapeHtml(away.logo)}" alt="" onerror="this.style.visibility='hidden'">
                   <div>
-                    <div>
                     <div class="abbr" style="font-size:12px;line-height:1.15;">${escapeHtml(away.name || away.abbrev)}</div>
                     ${away.record ? `<div class="team-record"><strong>${escapeHtml(away.record)}</strong></div>` : ""}
                   </div>
@@ -708,8 +707,7 @@
         `;
       }
 
-      html += `
-        const awayPtsTxt = away.points != null ? `${away.points} очк (${away.gamesPlayed ?? "—"} и)` : ahlStr(away.record);
+      const awayPtsTxt = away.points != null ? `${away.points} очк (${away.gamesPlayed ?? "—"} и)` : ahlStr(away.record);
       const homePtsTxt = home.points != null ? `${home.points} очк (${home.gamesPlayed ?? "—"} и)` : ahlStr(home.record);
 
       html += `
@@ -719,8 +717,6 @@
           <div class="comp-row"><div class="val away">${escapeHtml(ahlStr(away.past10))}</div><div class="metric">Форма (посл. 10)</div><div class="val home">${escapeHtml(ahlStr(home.past10))}</div></div>
           <div class="comp-row"><div class="val away">${escapeHtml(ahlStr(away.roadRecord))} (Г)</div><div class="metric">Дома / В гостях</div><div class="val home">${escapeHtml(ahlStr(home.homeRecord))} (Д)</div></div>
           <div class="comp-row"><div class="val away">${escapeHtml(awayPtsTxt)}</div><div class="metric">Очки в сезоне</div><div class="val home">${escapeHtml(homePtsTxt)}</div></div>
-        </div>
-      `;
         </div>
       `;
 
@@ -737,13 +733,13 @@
             hCol = hs > as ? "#2ecc71" : "#ff4d4d";
           }
           html += `
-            <div class="h2h-game-row ${sg.isFinal ? "clickable-row" : ""}" ${sg.isFinal ? `data-ht-game-id="${escapeHtml(sg.id)}" data-ht-league="${escapeHtml(lg)}" data-ahl-away="${escapeHtml(sg.awayName || sg.awayAbbrev)}" data-ahl-home="${escapeHtml(sg.homeName || sg.homeAbbrev)}" style="cursor:pointer;"` : ""}>
-              <div class="h2h-team-cell left" style="color:${aCol};font-weight:${aCol !== "inherit" ? "700" : "normal"};">${escapeHtml(sg.awayAbbrev)}</div>
-              <div class="h2h-center-cell">
+            <div class="h2h-game-row ${sg.isFinal ? "clickable-row" : ""}" ${sg.isFinal ? `data-ht-game-id="${escapeHtml(sg.id)}" data-ht-league="${escapeHtml(lg)}" data-ahl-away="${escapeHtml(sg.awayAbbrev)}" data-ahl-home="${escapeHtml(sg.homeAbbrev)}" data-ahl-away-name="${escapeHtml(sg.awayName || sg.awayAbbrev)}" data-ahl-home-name="${escapeHtml(sg.homeName || sg.homeAbbrev)}" style="cursor:pointer;"` : ""}>
+              <div class="h2h-team-cell left" style="font-size:11px;line-height:1.15;color:${aCol};font-weight:${aCol !== "inherit" ? "700" : "normal"};">${escapeHtml(sg.awayName || sg.awayAbbrev)}</div>
+              <div class="h2h-center-cell" style="min-width:66px;">
                 <div class="h2h-score-val">${sg.isFinal && as != null && hs != null ? `${as} : ${hs}` : "Предстоит"}</div>
                 ${dStr ? `<div class="h2h-date-sub">${escapeHtml(dStr)}</div>` : ""}
               </div>
-              <div class="h2h-team-cell right" style="color:${hCol};font-weight:${hCol !== "inherit" ? "700" : "normal"};">${escapeHtml(sg.homeAbbrev)}</div>
+              <div class="h2h-team-cell right" style="font-size:11px;line-height:1.15;color:${hCol};font-weight:${hCol !== "inherit" ? "700" : "normal"};">${escapeHtml(sg.homeName || sg.homeAbbrev)}</div>
             </div>
           `;
         });
@@ -1028,6 +1024,11 @@
       const home = g.home || homeFallback || {};
 
       const awayId = String(away.id || awayFallback.id || "");
+      const homeId = String(home.id || homeFallback.id || "");
+      const awayAbbr = away.name || awayFallback.name || away.code || awayFallback.abbrev || "AWAY";
+      const homeAbbr = home.name || homeFallback.name || home.code || homeFallback.abbrev || "HOME";
+      const awayLogo = away.logo || awayFallback.logo || htLogo(awayId, lg);
+      const homeLogo = home.logo || homeFallback.logo || htLogo(homeId, lg);
 
       const awayScore = Number(meta.visiting_goal_count ?? meta.visitor_score ?? away.goals ?? 0);
       const homeScore = Number(meta.home_goal_count ?? meta.home_score ?? home.goals ?? 0);
@@ -1430,7 +1431,6 @@
             <div class="h2h-team-cell right" style="font-size:11px;line-height:1.15;${g.homeAbbrev === abbr ? "color:#fff;font-weight:700;" : ""}">${escapeHtml(g.homeName || g.homeAbbrev)}</div>
             <div style="width:24px;text-align:right;font-family:'Oswald',sans-serif;flex-shrink:0;">${resBadge}</div>
           </div>
-          </div>
         `;
       }).join("") + `</div>`;
   }
@@ -1494,7 +1494,49 @@
     }
   }
 
-  // 7. КАРТОЧКА ИГРОКА (AHL + WHL / OHL / QMJHL / ECHL / USHL)
+  // 7. КАРТОЧКА ИГРОКА (AHL + WHL / OHL / QMJHL / ECHL / USHL — в стиле НХЛ)
+  function renderHtGameLogTable(gbg, isGoalie, lg, showAll = false) {
+    if (!Array.isArray(gbg) || !gbg.length) return '<div class="empty">Нет данных по последним матчам</div>';
+    const rows = showAll ? gbg : gbg.slice(0, 10);
+    let sG = 0, sA = 0, sP = 0, sPm = 0, sB = 0, sSa = 0, sSv = 0, sGa = 0;
+
+    let html = `<div class="table-scroll"><table class="stat-table"><thead><tr><th>Дата</th><th>Соперник</th>${isGoalie ? "<th>Бр</th><th>ОБ</th><th>ПШ</th><th>%ОБ</th>" : "<th>Г</th><th>П</th><th>О</th><th>+/-</th><th>Б</th>"}</tr></thead><tbody>`;
+    rows.forEach(m => {
+      const dStr = m.date_played ? new Date(m.date_played).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
+      const oppName = m.opponent_team_name || m.opponent_name || m.opponent || m.opponent_team_code || "—";
+      if (isGoalie) {
+        sSa += Number(m.shots_against || 0);
+        sSv += Number(m.saves || 0);
+        sGa += Number(m.goals_against || 0);
+      } else {
+        sG += Number(m.goals || 0);
+        sA += Number(m.assists || 0);
+        sP += Number(m.points || 0);
+        sPm += Number(m.plus_minus || 0);
+        sB += Number(m.shots || 0);
+      }
+      const sa = Number(m.shots_against || 0);
+      const svPct = sa > 0 ? (Number(m.saves || 0) / sa).toFixed(3) : "—";
+      html += `<tr class="clickable-row" data-ht-game-id="${escapeHtml(m.game_id || "")}" data-ht-league="${escapeHtml(lg)}">
+        <td class="num">${escapeHtml(dStr)}</td>
+        <td style="text-align:left;max-width:130px;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(oppName)}</td>
+        ${isGoalie
+          ? `<td class="num">${ahlStr(m.shots_against, 0)}</td><td class="num">${ahlStr(m.saves, 0)}</td><td class="num">${ahlStr(m.goals_against, 0)}</td><td class="num" style="color:#fff;font-weight:700;">${svPct}</td>`
+          : `<td class="num">${ahlStr(m.goals, 0)}</td><td class="num">${ahlStr(m.assists, 0)}</td><td class="num" style="color:#fff;font-weight:700;">${ahlStr(m.points, 0)}</td><td class="num">${ahlStr(m.plus_minus, 0)}</td><td class="num">${ahlStr(m.shots, 0)}</td>`}
+      </tr>`;
+    });
+
+    const totSv = sSa > 0 ? (sSv / sSa).toFixed(3) : "—";
+    html += isGoalie
+      ? `<tr style="background:var(--surface-2);font-weight:700;"><td colspan="2" style="color:#fff;">Итого (${rows.length} и)</td><td class="num" style="color:#fff;">${sSa}</td><td class="num" style="color:#2ecc71;">${sSv}</td><td class="num" style="color:#fff;">${sGa}</td><td class="num" style="color:#2ecc71;">${totSv}</td></tr>`
+      : `<tr style="background:var(--surface-2);font-weight:700;"><td colspan="2" style="color:#fff;">Итого (${rows.length} и)</td><td class="num" style="color:#2ecc71;">${sG}</td><td class="num" style="color:#3a86ff;">${sA}</td><td class="num" style="color:#fff;">${sP}</td><td class="num" style="color:${sPm >= 0 ? "#2ecc71" : "#ff4d4d"};">${sPm > 0 ? `+${sPm}` : sPm}</td><td class="num" style="color:#fff;">${sB}</td></tr>`;
+    html += `</tbody></table></div>`;
+    if (!showAll && gbg.length > 10) {
+      html += `<button class="show-more" id="ht-gamelog-show-all">Показать все матчи сезона (${gbg.length})</button>`;
+    }
+    return html;
+  }
+
   async function openPlayerDetail(playerId, explicitLeague = "") {
     const lg = normLg(explicitLeague || activeHtLeague);
     openDetail({ type: "ahl-player", fn: () => openPlayerDetail(playerId, lg) });
@@ -1513,6 +1555,10 @@
       const favKey = `na:${lg}:${playerId}`;
       const favActive = typeof isFavPlayer === "function" ? isFavPlayer(favKey) : false;
       const photoUrl = htHeadshot(playerId, lg);
+
+      const draftText = info.draft_year || info.nhl_draft
+        ? (info.nhl_draft || `Выбран «${info.draft_team || "—"}» в ${info.draft_year} г.${info.draft_round ? ` (раунд ${info.draft_round}${info.draft_overall ? `, общий №${info.draft_overall}` : ""})` : ""}`)
+        : "На драфте не указан";
 
       const statsRoot = data?.seasonStats || {};
       const regSeasons = Array.isArray(statsRoot.regular) ? statsRoot.regular : (Array.isArray(statsRoot.career) ? statsRoot.career : []);
@@ -1540,44 +1586,34 @@
           <div><div class="label">Место рождения</div><div class="value">${escapeHtml(ahlStr(info.birthplace || info.hometown))}</div></div>
           <div><div class="label">Рост / Вес</div><div class="value">${escapeHtml(ahlStr(info.height))} / ${escapeHtml(ahlStr(info.weight))}</div></div>
           <div><div class="label">Хват</div><div class="value">${escapeHtml(ahlStr(info.shoots || info.catches))}</div></div>
+          <div style="grid-column:1/-1;"><div class="label">Драфт</div><div class="value">${escapeHtml(draftText)}</div></div>
         </div>
+
+        <div class="section-title">Последние матчи (Game Log)</div>
+        <div id="ht-gamelog-slot">${renderHtGameLogTable(gbg, isGoalie, lg, false)}</div>
       `;
 
-      if (gbg.length) {
-        const last10 = gbg.slice(0, 10);
-        let sG = 0, sA = 0, sP = 0, sPm = 0, sB = 0, sSa = 0, sSv = 0, sGa = 0;
-        html += `<div class="section-title">Последние матчи ${escapeHtml(lg)}</div><div class="table-scroll"><table class="stat-table"><thead><tr><th>Дата</th><th>Матч</th>${isGoalie ? "<th>Бр</th><th>ОБ</th><th>ПШ</th>" : "<th>Г</th><th>П</th><th>О</th><th>+/-</th><th>Б</th>"}</tr></thead><tbody>`;
-        last10.forEach(m => {
-          const dStr = m.date_played ? new Date(m.date_played).toLocaleDateString("ru-RU", { day: "2-digit", month: "2-digit", year: "numeric" }) : "—";
-          if (isGoalie) {
-            sSa += Number(m.shots_against || 0);
-            sSv += Number(m.saves || 0);
-            sGa += Number(m.goals_against || 0);
-          } else {
-            sG += Number(m.goals || 0);
-            sA += Number(m.assists || 0);
-            sP += Number(m.points || 0);
-            sPm += Number(m.plus_minus || 0);
-            sB += Number(m.shots || 0);
-          }
-          html += `<tr class="clickable-row" data-ht-game-id="${escapeHtml(m.game_id || "")}" data-ht-league="${escapeHtml(lg)}">
-            <td class="num">${escapeHtml(dStr)}</td>
-            <td>${escapeHtml(m.opponent_team_code || m.opponent || "—")}</td>
-            ${isGoalie
-              ? `<td class="num">${ahlStr(m.shots_against, 0)}</td><td class="num" style="color:#fff;font-weight:700;">${ahlStr(m.saves, 0)}</td><td class="num">${ahlStr(m.goals_against, 0)}</td>`
-              : `<td class="num">${ahlStr(m.goals, 0)}</td><td class="num">${ahlStr(m.assists, 0)}</td><td class="num" style="color:#fff;font-weight:700;">${ahlStr(m.points, 0)}</td><td class="num">${ahlStr(m.plus_minus, 0)}</td><td class="num">${ahlStr(m.shots, 0)}</td>`}
-          </tr>`;
-        });
-        html += isGoalie
-          ? `<tr style="background:var(--surface-2);font-weight:700;"><td colspan="2" style="color:#fff;">Итого (${last10.length} и)</td><td class="num" style="color:#fff;">${sSa}</td><td class="num" style="color:#2ecc71;">${sSv}</td><td class="num" style="color:#fff;">${sGa}</td></tr>`
-          : `<tr style="background:var(--surface-2);font-weight:700;"><td colspan="2" style="color:#fff;">Итого (${last10.length} и)</td><td class="num" style="color:#2ecc71;">${sG}</td><td class="num" style="color:#3a86ff;">${sA}</td><td class="num" style="color:#fff;">${sP}</td><td class="num" style="color:${sPm >= 0 ? "#2ecc71" : "#ff4d4d"};">${sPm > 0 ? `+${sPm}` : sPm}</td><td class="num" style="color:#fff;">${sB}</td></tr>`;
-        html += `</tbody></table></div>`;
-      }
+      const buildTotalsRow = (rows) => {
+        if (!rows.length) return "";
+        const gp = rows.reduce((s, r) => s + (Number(r.games_played) || 0), 0);
+        if (!gp) return "";
+        if (isGoalie) {
+          const w = rows.reduce((s, r) => s + (Number(r.wins) || 0), 0);
+          const l = rows.reduce((s, r) => s + (Number(r.losses) || 0), 0);
+          return `<tr style="background:rgba(31, 95, 206, 0.18);font-weight:700;"><td colspan="2" style="color:#fff;">Итого (${escapeHtml(lg)})</td><td class="num" style="color:#fff;">${gp}</td><td class="num" style="color:#2ecc71;">${w}</td><td class="num" style="color:#ff4d4d;">${l}</td><td class="num">—</td><td class="num">—</td></tr>`;
+        }
+        const g = rows.reduce((s, r) => s + (Number(r.goals) || 0), 0);
+        const a = rows.reduce((s, r) => s + (Number(r.assists) || 0), 0);
+        const p = rows.reduce((s, r) => s + (Number(r.points) || ((Number(r.goals) || 0) + (Number(r.assists) || 0))), 0);
+        const pm = rows.reduce((s, r) => s + (Number(r.plus_minus) || 0), 0);
+        const pim = rows.reduce((s, r) => s + (Number(r.penalty_minutes) || 0), 0);
+        return `<tr style="background:rgba(31, 95, 206, 0.18);font-weight:700;"><td colspan="2" style="color:#fff;">Итого (${escapeHtml(lg)})</td><td class="num" style="color:#fff;">${gp}</td><td class="num" style="color:#2ecc71;">${g}</td><td class="num" style="color:#3a86ff;">${a}</td><td class="num" style="color:#fff;">${p}</td><td class="num" style="color:${pm >= 0 ? "#2ecc71" : "#ff4d4d"};">${pm > 0 ? `+${pm}` : pm}</td><td class="num" style="color:var(--silver-dim);">${pim}</td></tr>`;
+      };
 
       if (regSeasons.length || poSeasons.length) {
-        const renderAhlSeasonRows = (rows, label) => {
+        const renderAhlSeasonRows = (rows, label, cls = "") => {
           if (!rows.length) return "";
-          return `<tr class="playoff-header-row"><td colspan="${isGoalie ? 7 : 8}">${label}</td></tr>` +
+          return `<tr class="playoff-header-row ${cls}"><td colspan="${isGoalie ? 7 : 8}">${label}</td></tr>` +
             rows.map(s => `
               <tr>
                 <td>${escapeHtml(s.season_name || s.season || "—")}</td>
@@ -1591,22 +1627,30 @@
                   ? `<td class="num">${ahlStr(s.wins, 0)}</td><td class="num">${ahlStr(s.losses, 0)}</td><td class="num" style="color:#fff;font-weight:700;">${ahlStr(s.save_percentage)}</td><td class="num">${ahlStr(s.goals_against_average)}</td>`
                   : `<td class="num">${ahlStr(s.goals, 0)}</td><td class="num">${ahlStr(s.assists, 0)}</td><td class="num" style="color:#fff;font-weight:700;">${ahlStr(s.points, 0)}</td><td class="num">${ahlStr(s.plus_minus, 0)}</td><td class="num">${ahlStr(s.penalty_minutes, 0)}</td>`}
               </tr>
-            `).join("");
+            `).join("") + buildTotalsRow(rows);
         };
 
         html += `
-          <div class="section-title">Статистика карьеры (${escapeHtml(lg)})</div>
+          <div class="section-title">Полная статистика карьеры (${escapeHtml(lg)})</div>
           <div class="table-scroll"><table class="stat-table">
             <thead><tr><th>Сезон</th><th>Клуб</th><th>И</th>${isGoalie ? "<th>В</th><th>П</th><th>%ОБ</th><th>ГКИ</th>" : "<th>Г</th><th>П</th><th>О</th><th>+/-</th><th>Штр</th>"}</tr></thead>
             <tbody>
-              ${renderAhlSeasonRows(regSeasons, "Регулярный сезон")}
-              ${renderAhlSeasonRows(poSeasons, "Плей-офф")}
+              ${renderAhlSeasonRows(regSeasons, "Регулярные чемпионаты")}
+              ${renderAhlSeasonRows(poSeasons, "Плей-офф", "playoff-border")}
             </tbody>
           </table></div>
         `;
       }
 
       if (body) body.innerHTML = html;
+
+      const showAllBtn = document.getElementById("ht-gamelog-show-all");
+      if (showAllBtn) {
+        showAllBtn.onclick = () => {
+          const slot = document.getElementById("ht-gamelog-slot");
+          if (slot) slot.innerHTML = renderHtGameLogTable(gbg, isGoalie, lg, true);
+        };
+      }
     } catch (_) {
       if (body) body.innerHTML = `<div class="empty">Не удалось загрузить профиль игрока ${escapeHtml(lg)}</div>`;
     }
@@ -1629,8 +1673,8 @@
     if (ahlPrev && ahlPrev.dataset.ahlPreviewId) {
       openFutureGamePreview(
         ahlPrev.dataset.ahlPreviewId,
-        { id: ahlPrev.dataset.ahlAwayId || "", abbrev: ahlPrev.dataset.ahlAway || "", logo: ahlPrev.dataset.ahlAwayLogo || "" },
-        { id: ahlPrev.dataset.ahlHomeId || "", abbrev: ahlPrev.dataset.ahlHome || "", logo: ahlPrev.dataset.ahlHomeLogo || "" },
+        { id: ahlPrev.dataset.ahlAwayId || "", abbrev: ahlPrev.dataset.ahlAway || "", name: ahlPrev.dataset.ahlAwayName || "", logo: ahlPrev.dataset.ahlAwayLogo || "" },
+        { id: ahlPrev.dataset.ahlHomeId || "", abbrev: ahlPrev.dataset.ahlHome || "", name: ahlPrev.dataset.ahlHomeName || "", logo: ahlPrev.dataset.ahlHomeLogo || "" },
         ahlPrev.dataset.ahlSeason || "",
         ahlPrev.dataset.htLeague || activeHtLeague
       );
@@ -1643,8 +1687,8 @@
       if (gId) {
         openGameDetail(
           gId,
-          { abbrev: htGame.dataset.ahlAway || "", logo: htGame.dataset.ahlAwayLogo || "" },
-          { abbrev: htGame.dataset.ahlHome || "", logo: htGame.dataset.ahlHomeLogo || "" },
+          { abbrev: htGame.dataset.ahlAway || "", name: htGame.dataset.ahlAwayName || "", logo: htGame.dataset.ahlAwayLogo || "" },
+          { abbrev: htGame.dataset.ahlHome || "", name: htGame.dataset.ahlHomeName || "", logo: htGame.dataset.ahlHomeLogo || "" },
           false,
           htGame.dataset.htLeague || activeHtLeague
         );
