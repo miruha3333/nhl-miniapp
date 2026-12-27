@@ -256,19 +256,20 @@
                 <div class="team ahl-team-btn" data-ht-team-id="${escapeHtml(away.id)}" data-ht-league="${escapeHtml(lg)}" data-ahl-team-name="${escapeHtml(away.name)}" data-ahl-team-abbr="${escapeHtml(away.abbrev)}" data-ahl-team-logo="${escapeHtml(away.logo)}">
                   <img class="team-logo" src="${escapeHtml(away.logo)}" alt="" onerror="this.style.visibility='hidden'">
                   <div>
-                    <div class="abbr">${escapeHtml(away.abbrev || away.name)}</div>
+                    <div>
+                    <div class="abbr" style="font-size:12px;line-height:1.15;">${escapeHtml(away.name || away.abbrev)}</div>
                     ${away.record ? `<div class="team-record"><strong>${escapeHtml(away.record)}</strong></div>` : ""}
                   </div>
                 </div>
 
-                <div class="score-box game-center clickable" ${boxAttrs} data-ahl-away="${escapeHtml(away.abbrev)}" data-ahl-home="${escapeHtml(home.abbrev)}" data-ahl-away-logo="${escapeHtml(away.logo)}" data-ahl-home-logo="${escapeHtml(home.logo)}">
+                <div class="score-box game-center clickable" ${boxAttrs} data-ahl-away="${escapeHtml(away.abbrev)}" data-ahl-home="${escapeHtml(home.abbrev)}" data-ahl-away-name="${escapeHtml(away.name || away.abbrev)}" data-ahl-home-name="${escapeHtml(home.name || home.abbrev)}" data-ahl-away-logo="${escapeHtml(away.logo)}" data-ahl-home-logo="${escapeHtml(home.logo)}">
                   <div class="score" style="color:#ffffff;">${g.started ? `${away.score ?? 0} : ${home.score ?? 0}` : "vs"}</div>
                   <div class="status ${g.isLive ? "live-pulse" : ""}">${escapeHtml(status)}</div>
                 </div>
 
-                <div class="team right ahl-team-btn" data-ht-team-id="${escapeHtml(home.id)}" data-ht-league="${escapeHtml(lg)}" data-ahl-team-name="${escapeHtml(home.name)}" data-ahl-team-abbr="${escapeHtml(home.abbrev)}" data-ahl-team-logo="${escapeHtml(home.logo)}">
+                <div class="team right ahl-team-btn" data-ahl-team-id="${escapeHtml(home.id)}" data-ahl-team-name="${escapeHtml(home.name)}" data-ahl-team-abbr="${escapeHtml(home.abbrev)}" data-ahl-team-logo="${escapeHtml(home.logo)}">
                   <div>
-                    <div class="abbr">${escapeHtml(home.abbrev || home.name)}</div>
+                    <div class="abbr" style="font-size:12px;line-height:1.15;">${escapeHtml(home.name || home.abbrev)}</div>
                     ${home.record ? `<div class="team-record"><strong>${escapeHtml(home.record)}</strong></div>` : ""}
                   </div>
                   <img class="team-logo" src="${escapeHtml(home.logo)}" alt="" onerror="this.style.visibility='hidden'">
@@ -327,7 +328,7 @@
         <div class="sticky-col sticky-col-2">
           <img class="team-logo" src="${escapeHtml(t.logo)}" alt="" onerror="this.style.visibility='hidden'">
         </div>
-        <div class="name sticky-col sticky-col-3">${escapeHtml(t.teamAbbrev || t.teamName)} ${clinchHtml}</div>
+        <div class="name sticky-col sticky-col-3" title="${escapeHtml(t.teamName || t.teamAbbrev)}" style="font-size:11px;">${escapeHtml(t.teamName || t.teamAbbrev)} ${clinchHtml}</div>
         <div class="num" style="color:#ffffff;">${t.gamesPlayed ?? 0}</div>
         <div class="num" style="color:#ffffff;">${t.wins ?? 0}</div>
         <div class="num" style="color:#ffffff;">${t.otLosses ?? 0}</div>
@@ -410,14 +411,14 @@
               <div class="bracket-team-row ${t1Win ? "winner" : ""}" data-ht-team-id="${escapeHtml(t1.id || "")}" data-ht-league="${escapeHtml(activeHtLeague)}" data-ahl-team-name="${escapeHtml(t1.name || "")}" data-ahl-team-abbr="${escapeHtml(t1.abbrev || "")}" data-ht-season-id="${escapeHtml(data.playoffSeasonId || "")}" style="cursor:pointer;">
                 <div class="bt-name">
                   <img src="${escapeHtml(t1.logo || "")}" alt="" onerror="this.style.display='none'">
-                  <span>${escapeHtml(t1.abbrev || t1.name || "TBD")}</span>
+                  <span>${escapeHtml(t1.name || t1.abbrev || "TBD")}</span>
                 </div>
                 <div class="bt-wins">${w1}</div>
               </div>
               <div class="bracket-team-row ${t2Win ? "winner" : ""}" data-ht-team-id="${escapeHtml(t2.id || "")}" data-ht-league="${escapeHtml(activeHtLeague)}" data-ahl-team-name="${escapeHtml(t2.name || "")}" data-ahl-team-abbr="${escapeHtml(t2.abbrev || "")}" data-ht-season-id="${escapeHtml(data.playoffSeasonId || "")}" style="cursor:pointer;">
                 <div class="bt-name">
                   <img src="${escapeHtml(t2.logo || "")}" alt="" onerror="this.style.display='none'">
-                  <span>${escapeHtml(t2.abbrev || t2.name || "TBD")}</span>
+                  <span>${escapeHtml(t2.name || t2.abbrev || "TBD")}</span>
                 </div>
                 <div class="bt-wins">${w2}</div>
               </div>
@@ -472,6 +473,7 @@
       const q = ahlSearchFilter.toLowerCase();
       list = list.filter(p =>
         String(p.name || "").toLowerCase().includes(q) ||
+        String(p.teamName || "").toLowerCase().includes(q) ||
         String(p.teamAbbrev || "").toLowerCase().includes(q)
       );
     }
@@ -513,7 +515,7 @@
             <div class="pname">${escapeHtml(p.name)}</div>
             <div class="pteam">
               ${p.teamId ? `<img class="team-logo" src="${htLogo(p.teamId)}" alt="" onerror="this.style.display='none'">` : ""}
-              <span>${escapeHtml(p.teamAbbrev || "")}${escapeHtml(posStr)}</span>
+              <span>${escapeHtml(p.teamName || p.teamAbbrev || "")}${escapeHtml(posStr)}</span>
             </div>
           </div>
           <div class="pgames">${p.gamesPlayed ?? 0}</div>
@@ -617,15 +619,17 @@
       const home = data.homeTeam || homeFallback || {};
       const awayCode = away.abbrev || awayFallback.abbrev || "AWAY";
       const homeCode = home.abbrev || homeFallback.abbrev || "HOME";
+      const awayLabel = away.name || awayFallback.name || awayCode;
+      const homeLabel = home.name || homeFallback.name || homeCode;
       const startTime = data.startTimeUTC
         ? new Date(data.startTimeUTC).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit", timeZone: "Europe/Moscow" }) + " (МСК)"
         : "Время уточняется";
 
       let html = `
         <div class="detail-head-game">
-          <img class="team-logo" src="${escapeHtml(away.logo || awayFallback.logo || "")}" alt="" data-ht-team-id="${escapeHtml(away.id || "")}" data-ht-league="${escapeHtml(lg)}" data-ahl-team-name="${escapeHtml(away.name || awayCode)}" style="cursor:pointer;" onerror="this.style.visibility='hidden'">
+          <img class="team-logo" src="${escapeHtml(away.logo || awayFallback.logo || "")}" alt="" data-ahl-team-id="${escapeHtml(away.id || "")}" data-ahl-team-name="${escapeHtml(awayLabel)}" style="cursor:pointer;" onerror="this.style.visibility='hidden'">
           <div>
-            <div class="title">${escapeHtml(awayCode)} — ${escapeHtml(homeCode)}</div>
+            <div class="title" style="font-size:15px;line-height:1.2;">${escapeHtml(awayLabel)} — ${escapeHtml(homeLabel)}</div>
             <div class="subtitle" style="color:#2ecc71;font-weight:700;">НАЧАЛО (${escapeHtml(lg)}): ${escapeHtml(startTime)}</div>
           </div>
           <img class="team-logo" src="${escapeHtml(home.logo || homeFallback.logo || "")}" alt="" data-ht-team-id="${escapeHtml(home.id || "")}" data-ht-league="${escapeHtml(lg)}" data-ahl-team-name="${escapeHtml(home.name || homeCode)}" style="cursor:pointer;" onerror="this.style.visibility='hidden'">
@@ -673,8 +677,8 @@
         html += `
           <div class="section-title">Топ-3 бомбардира команд</div>
           <div class="pregame-injuries-grid">
-            ${renderScCol(topScorers.away, awayCode)}
-            ${renderScCol(topScorers.home, homeCode)}
+            ${renderScCol(topScorers.away, awayLabel)}
+            ${renderScCol(topScorers.home, homeLabel)}
           </div>
         `;
       }
@@ -698,19 +702,25 @@
         html += `
           <div class="section-title">Вратари команд в сезоне</div>
           <div class="pregame-injuries-grid">
-            ${renderGlCol(clubGoalies.away, awayCode)}
-            ${renderGlCol(clubGoalies.home, homeCode)}
+            ${renderGlCol(clubGoalies.away, awayLabel)}
+            ${renderGlCol(clubGoalies.home, homeLabel)}
           </div>
         `;
       }
 
       html += `
-        <div class="section-title">Форма и рекорды команд</div>
+        const awayPtsTxt = away.points != null ? `${away.points} очк (${away.gamesPlayed ?? "—"} и)` : ahlStr(away.record);
+      const homePtsTxt = home.points != null ? `${home.points} очк (${home.gamesPlayed ?? "—"} и)` : ahlStr(home.record);
+
+      html += `
+        <div class="section-title">Серии и форма команд</div>
         <div class="card" style="padding:10px 14px;">
-          <div class="comp-row"><div class="val away">${escapeHtml(ahlStr(away.record))}</div><div class="metric">Рекорд (В-П-ОТ)</div><div class="val home">${escapeHtml(ahlStr(home.record))}</div></div>
-          ${away.streak || home.streak ? `<div class="comp-row"><div class="val away">${escapeHtml(ahlStr(away.streak))}</div><div class="metric">Серия</div><div class="val home">${escapeHtml(ahlStr(home.streak))}</div></div>` : ""}
-          ${away.past10 || home.past10 ? `<div class="comp-row"><div class="val away">${escapeHtml(ahlStr(away.past10))}</div><div class="metric">Посл. 10</div><div class="val home">${escapeHtml(ahlStr(home.past10))}</div></div>` : ""}
-          ${away.roadRecord || home.homeRecord ? `<div class="comp-row"><div class="val away">${escapeHtml(ahlStr(away.roadRecord))} (Г)</div><div class="metric">В гостях / Дома</div><div class="val home">${escapeHtml(ahlStr(home.homeRecord))} (Д)</div></div>` : ""}
+          <div class="comp-row"><div class="val away">${escapeHtml(ahlStr(away.streak))}</div><div class="metric">Текущая серия</div><div class="val home">${escapeHtml(ahlStr(home.streak))}</div></div>
+          <div class="comp-row"><div class="val away">${escapeHtml(ahlStr(away.past10))}</div><div class="metric">Форма (посл. 10)</div><div class="val home">${escapeHtml(ahlStr(home.past10))}</div></div>
+          <div class="comp-row"><div class="val away">${escapeHtml(ahlStr(away.roadRecord))} (Г)</div><div class="metric">Дома / В гостях</div><div class="val home">${escapeHtml(ahlStr(home.homeRecord))} (Д)</div></div>
+          <div class="comp-row"><div class="val away">${escapeHtml(awayPtsTxt)}</div><div class="metric">Очки в сезоне</div><div class="val home">${escapeHtml(homePtsTxt)}</div></div>
+        </div>
+      `;
         </div>
       `;
 
@@ -727,7 +737,7 @@
             hCol = hs > as ? "#2ecc71" : "#ff4d4d";
           }
           html += `
-            <div class="h2h-game-row ${sg.isFinal ? "clickable-row" : ""}" ${sg.isFinal ? `data-ht-game-id="${escapeHtml(sg.id)}" data-ht-league="${escapeHtml(lg)}" data-ahl-away="${escapeHtml(sg.awayAbbrev)}" data-ahl-home="${escapeHtml(sg.homeAbbrev)}" style="cursor:pointer;"` : ""}>
+            <div class="h2h-game-row ${sg.isFinal ? "clickable-row" : ""}" ${sg.isFinal ? `data-ht-game-id="${escapeHtml(sg.id)}" data-ht-league="${escapeHtml(lg)}" data-ahl-away="${escapeHtml(sg.awayName || sg.awayAbbrev)}" data-ahl-home="${escapeHtml(sg.homeName || sg.homeAbbrev)}" style="cursor:pointer;"` : ""}>
               <div class="h2h-team-cell left" style="color:${aCol};font-weight:${aCol !== "inherit" ? "700" : "normal"};">${escapeHtml(sg.awayAbbrev)}</div>
               <div class="h2h-center-cell">
                 <div class="h2h-score-val">${sg.isFinal && as != null && hs != null ? `${as} : ${hs}` : "Предстоит"}</div>
@@ -1018,11 +1028,6 @@
       const home = g.home || homeFallback || {};
 
       const awayId = String(away.id || awayFallback.id || "");
-      const homeId = String(home.id || homeFallback.id || "");
-      const awayAbbr = away.code || awayFallback.abbrev || away.name || "AWAY";
-      const homeAbbr = home.code || homeFallback.abbrev || home.name || "HOME";
-      const awayLogo = away.logo || awayFallback.logo || htLogo(awayId, lg);
-      const homeLogo = home.logo || homeFallback.logo || htLogo(homeId, lg);
 
       const awayScore = Number(meta.visiting_goal_count ?? meta.visitor_score ?? away.goals ?? 0);
       const homeScore = Number(meta.home_goal_count ?? meta.home_score ?? home.goals ?? 0);
@@ -1418,12 +1423,13 @@
         }
 
         return `
-          <div class="h2h-game-row clickable-row" style="cursor:pointer;" ${attr} data-ahl-away="${escapeHtml(g.awayAbbrev)}" data-ahl-home="${escapeHtml(g.homeAbbrev)}">
-            <div style="font-family:'Roboto Mono',monospace;font-size:10px;color:var(--silver-dim);width:66px;flex-shrink:0;">${escapeHtml(dStr)}</div>
-            <div class="h2h-team-cell left" style="${g.awayAbbrev === abbr ? "color:#fff;font-weight:700;" : ""}">${escapeHtml(g.awayAbbrev)}</div>
-            <div class="h2h-center-cell"><span class="h2h-score-val">${fin ? `${g.awayScore} : ${g.homeScore}` : "vs"}</span></div>
-            <div class="h2h-team-cell right" style="${g.homeAbbrev === abbr ? "color:#fff;font-weight:700;" : ""}">${escapeHtml(g.homeAbbrev)}</div>
-            <div style="width:28px;text-align:right;font-family:'Oswald',sans-serif;flex-shrink:0;">${resBadge}</div>
+          <div class="h2h-game-row clickable-row" style="cursor:pointer;" ${attr} data-ahl-away="${escapeHtml(g.awayAbbrev)}" data-ahl-home="${escapeHtml(g.homeAbbrev)}" data-ahl-away-name="${escapeHtml(g.awayName || g.awayAbbrev)}" data-ahl-home-name="${escapeHtml(g.homeName || g.homeAbbrev)}">
+            <div style="font-family:'Roboto Mono',monospace;font-size:10px;color:var(--silver-dim);width:60px;flex-shrink:0;">${escapeHtml(dStr)}</div>
+            <div class="h2h-team-cell left" style="font-size:11px;line-height:1.15;${g.awayAbbrev === abbr ? "color:#fff;font-weight:700;" : ""}">${escapeHtml(g.awayName || g.awayAbbrev)}</div>
+            <div class="h2h-center-cell" style="min-width:60px;"><span class="h2h-score-val">${fin ? `${g.awayScore} : ${g.homeScore}` : "vs"}</span></div>
+            <div class="h2h-team-cell right" style="font-size:11px;line-height:1.15;${g.homeAbbrev === abbr ? "color:#fff;font-weight:700;" : ""}">${escapeHtml(g.homeName || g.homeAbbrev)}</div>
+            <div style="width:24px;text-align:right;font-family:'Oswald',sans-serif;flex-shrink:0;">${resBadge}</div>
+          </div>
           </div>
         `;
       }).join("") + `</div>`;
